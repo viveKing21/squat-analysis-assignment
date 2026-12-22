@@ -1,0 +1,429 @@
+{
+  "generated_at": "2026-12-22T15:30:40.496191+00:00",
+  "engine": "http://127.0.0.1:8000",
+  "runs": [
+    {
+      "file": "samples/common-sample.mp4",
+      "job_id": "7d30f26cf3d5",
+      "elapsed_s": 5.0,
+      "status": "completed",
+      "error": null,
+      "result_file": "common-sample-result.json",
+      "criteria_sha": "37b32089e6aa",
+      "video": {
+        "filename": "common-sample.mp4",
+        "width": 406,
+        "height": 720,
+        "duration_s": 7.918,
+        "fps": 30.0,
+        "size_bytes": 596230,
+        "codec": "h264",
+        "orientation": "portrait",
+        "sample_fps": 12.0,
+        "sampled_frames": 95
+      },
+      "quality": {
+        "coverage": 0.989,
+        "valid_sampled_frames": 94,
+        "sampled_frames": 95,
+        "multiple_people_fraction": 0.0,
+        "pose_model": "heavy",
+        "side_selected": "left",
+        "issues": [],
+        "signal_source": "bar_y"
+      },
+      "bar": {
+        "available": true,
+        "source": "plate_template",
+        "method": "plate_template",
+        "estimated": true,
+        "quality_ok": true,
+        "observed_fraction": 1.0,
+        "confidence_mean": 0.715,
+        "plate_radius_px": 63.3,
+        "note": "Bar position estimated from the tracked weight-plate centre (OpenCV template tracking, seeded near the upper body)."
+      },
+      "midfoot": {
+        "available": true,
+        "x": 0.60339,
+        "foot_length": 0.14593,
+        "facing": -1,
+        "side": "left",
+        "source": "heel_toe_landmarks",
+        "valid_frames": 88
+      },
+      "reps": [
+        {
+          "rep": 1,
+          "bottom_frame": 62,
+          "bottom_time_s": 2.067,
+          "metrics": {
+            "depth_margin": -0.0402,
+            "bottom_back_angle_deg": 66.4946,
+            "bottom_knee_angle_deg": 87.245,
+            "bottom_hip_angle_deg": 101.8307,
+            "standing_back_angle_deg": 81.467,
+            "early_ascent_back_angle_deg": 61.7774,
+            "back_angle_change_early_ascent_deg": -4.7172,
+            "hip_vertical_rise_early_ascent": 0.0126,
+            "max_abs_bar_deviation_foot_lengths": 0.4537,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.3701,
+            "bar_deviation_at_standing_foot_lengths": -0.0291
+          }
+        },
+        {
+          "rep": 2,
+          "bottom_frame": 188,
+          "bottom_time_s": 6.267,
+          "metrics": {
+            "depth_margin": -0.0308,
+            "bottom_back_angle_deg": 65.1607,
+            "bottom_knee_angle_deg": 80.1346,
+            "bottom_hip_angle_deg": 93.7032,
+            "standing_back_angle_deg": 85.4524,
+            "early_ascent_back_angle_deg": 64.474,
+            "back_angle_change_early_ascent_deg": -0.6867,
+            "hip_vertical_rise_early_ascent": 0.0303,
+            "max_abs_bar_deviation_foot_lengths": 0.4272,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.2817,
+            "bar_deviation_at_standing_foot_lengths": -0.0776
+          }
+        }
+      ],
+      "counts": {
+        "meets_standard": 0,
+        "does_not_meet_standard": 4,
+        "cannot_assess": 8
+      },
+      "feedback_status": "unavailable",
+      "feedback_error": "LLM feedback is not configured. Set OPENROUTER_API_KEY (or LLM_API_KEY / OPENAI_API_KEY) on the engine and retry feedback.",
+      "blocking_issues": [],
+      "findings": [
+        {
+          "id": "depth-rep1",
+          "verdict": "does_not_meet_standard",
+          "measurement_summary": "Depth margin -0.040 frame heights at the bottom (hip joint 4.0% of frame height above the estimated patella top; standard >= 0.00).",
+          "explanation": "Rep 1 stopped above the required depth: at the bottom the hip joint is estimated 4.0% of frame height above the top of the patella (margin -0.040; needs \u2265 0.00).",
+          "cue": "Descend until the hip crease is below the top of your knees, then drive back up; do not stop above parallel."
+        },
+        {
+          "id": "bar_path_midfoot-rep1",
+          "verdict": "does_not_meet_standard",
+          "measurement_summary": "Worst bar offset 0.454 foot lengths from the estimated midfoot during the rep (limit <= 0.10 (implementation tolerance, not a document threshold)). At the bottom the bar is 0.37 foot lengths forward of the midfoot.",
+          "explanation": "The bar drifted away from the estimated midfoot in rep 1: its largest horizontal offset was 0.45 foot lengths (limit 0.10, an implementation tolerance). At the bottom the bar is 0.37 foot lengths forward of the midfoot.",
+          "cue": "Keep the bar stacked over the middle of your foot for the whole rep; if it drifts forward or back, adjust your balance so the bar travels in a vertical line over the midfoot."
+        },
+        {
+          "id": "back_angle-rep1",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The automated visual assessor did not return a usable judgment for this criterion, so it is marked cannot assess.",
+          "cue": "At the bottom your back should be inclined at about 45 degrees to the floor, not vertical: sit back and lean forward enough to keep the bar over the middle of the foot."
+        },
+        {
+          "id": "hip_drive-rep1",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The automated visual assessor did not return a usable judgment for this criterion, so it is marked cannot assess.",
+          "cue": "Drive your hips straight up out of the bottom - think of a chain hooked to your hips pulling straight up, rather than lifting your chest."
+        },
+        {
+          "id": "gaze_direction-rep1",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The automated visual assessor did not return a usable judgment for this criterion, so it is marked cannot assess.",
+          "cue": "Look down at a spot on the floor about 4 to 5 feet in front of you and keep your chin down throughout the rep."
+        },
+        {
+          "id": "bar_placement_on_back-rep1",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The automated visual assessor did not return a usable judgment for this criterion, so it is marked cannot assess.",
+          "cue": "Place the bar just below the spine of your shoulder blades, not high on your traps."
+        },
+        {
+          "id": "depth-rep2",
+          "verdict": "does_not_meet_standard",
+          "measurement_summary": "Depth margin -0.031 frame heights at the bottom (hip joint 3.1% of frame height above the estimated patella top; standard >= 0.00).",
+          "explanation": "Rep 2 stopped above the required depth: at the bottom the hip joint is estimated 3.1% of frame height above the top of the patella (margin -0.031; needs \u2265 0.00).",
+          "cue": "Descend until the hip crease is below the top of your knees, then drive back up; do not stop above parallel."
+        },
+        {
+          "id": "bar_path_midfoot-rep2",
+          "verdict": "does_not_meet_standard",
+          "measurement_summary": "Worst bar offset 0.427 foot lengths from the estimated midfoot during the rep (limit <= 0.10 (implementation tolerance, not a document threshold)). At the bottom the bar is 0.28 foot lengths forward of the midfoot.",
+          "explanation": "The bar drifted away from the estimated midfoot in rep 2: its largest horizontal offset was 0.43 foot lengths (limit 0.10, an implementation tolerance). At the bottom the bar is 0.28 foot lengths forward of the midfoot.",
+          "cue": "Keep the bar stacked over the middle of your foot for the whole rep; if it drifts forward or back, adjust your balance so the bar travels in a vertical line over the midfoot."
+        },
+        {
+          "id": "back_angle-rep2",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The automated visual assessor did not return a usable judgment for this criterion, so it is marked cannot assess.",
+          "cue": "At the bottom your back should be inclined at about 45 degrees to the floor, not vertical: sit back and lean forward enough to keep the bar over the middle of the foot."
+        },
+        {
+          "id": "hip_drive-rep2",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The automated visual assessor did not return a usable judgment for this criterion, so it is marked cannot assess.",
+          "cue": "Drive your hips straight up out of the bottom - think of a chain hooked to your hips pulling straight up, rather than lifting your chest."
+        },
+        {
+          "id": "gaze_direction-rep2",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The automated visual assessor did not return a usable judgment for this criterion, so it is marked cannot assess.",
+          "cue": "Look down at a spot on the floor about 4 to 5 feet in front of you and keep your chin down throughout the rep."
+        },
+        {
+          "id": "bar_placement_on_back-rep2",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The automated visual assessor did not return a usable judgment for this criterion, so it is marked cannot assess.",
+          "cue": "Place the bar just below the spine of your shoulder blades, not high on your traps."
+        }
+      ],
+      "keyframes": [
+        "Standing setup",
+        "Rep 1 \u00b7 bottom",
+        "Rep 1 \u00b7 early ascent",
+        "Rep 2 \u00b7 bottom",
+        "Rep 2 \u00b7 early ascent"
+      ]
+    },
+    {
+      "file": "samples/difficult-split-screen.mp4",
+      "job_id": "83f3cbf0df03",
+      "elapsed_s": 27.89,
+      "status": "completed",
+      "error": null,
+      "result_file": "difficult-split-screen-result.json",
+      "criteria_sha": "37b32089e6aa",
+      "video": {
+        "filename": "difficult-split-screen.mp4",
+        "width": 1280,
+        "height": 720,
+        "duration_s": 31.494,
+        "fps": 25.0,
+        "size_bytes": 2979168,
+        "codec": "h264",
+        "orientation": "landscape",
+        "sample_fps": 12.0,
+        "sampled_frames": 379
+      },
+      "quality": {
+        "coverage": 0.918,
+        "valid_sampled_frames": 348,
+        "sampled_frames": 379,
+        "multiple_people_fraction": 0.388,
+        "pose_model": "heavy",
+        "side_selected": "left",
+        "issues": [
+          "multiple_people"
+        ],
+        "signal_source": "bar_y"
+      },
+      "bar": {
+        "available": true,
+        "source": "plate_template",
+        "method": "plate_template",
+        "estimated": true,
+        "quality_ok": true,
+        "observed_fraction": 0.96,
+        "confidence_mean": 0.711,
+        "plate_radius_px": 92.6,
+        "note": "Bar position estimated from the tracked weight-plate centre (OpenCV template tracking, seeded near the upper body)."
+      },
+      "midfoot": {
+        "available": true,
+        "x": 0.74685,
+        "foot_length": 0.05661,
+        "facing": -1,
+        "side": "left",
+        "source": "heel_toe_landmarks",
+        "valid_frames": 145
+      },
+      "reps": [
+        {
+          "rep": 1,
+          "bottom_frame": 60,
+          "bottom_time_s": 2.4,
+          "metrics": {
+            "depth_margin": -0.0473,
+            "bottom_back_angle_deg": 27.3001,
+            "bottom_knee_angle_deg": 147.9858,
+            "bottom_hip_angle_deg": 133.136,
+            "standing_back_angle_deg": 80.9309,
+            "early_ascent_back_angle_deg": 50.9607,
+            "back_angle_change_early_ascent_deg": 23.6606,
+            "hip_vertical_rise_early_ascent": 0.0817,
+            "max_abs_bar_deviation_foot_lengths": 0.263,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.2598,
+            "bar_deviation_at_standing_foot_lengths": -0.2408
+          }
+        },
+        {
+          "rep": 2,
+          "bottom_frame": 160,
+          "bottom_time_s": 6.4,
+          "metrics": {
+            "depth_margin": -0.1816,
+            "bottom_back_angle_deg": 74.5065,
+            "bottom_knee_angle_deg": 168.5705,
+            "bottom_hip_angle_deg": 166.476,
+            "standing_back_angle_deg": 70.4771,
+            "early_ascent_back_angle_deg": 26.4402,
+            "back_angle_change_early_ascent_deg": -48.0663,
+            "hip_vertical_rise_early_ascent": -0.1718,
+            "max_abs_bar_deviation_foot_lengths": 0.25,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.2492,
+            "bar_deviation_at_standing_foot_lengths": -0.0851
+          }
+        },
+        {
+          "rep": 3,
+          "bottom_frame": 252,
+          "bottom_time_s": 10.08,
+          "metrics": {
+            "depth_margin": -0.1644,
+            "bottom_back_angle_deg": 63.0373,
+            "bottom_knee_angle_deg": 174.5784,
+            "bottom_hip_angle_deg": 133.1889,
+            "standing_back_angle_deg": 83.7398,
+            "early_ascent_back_angle_deg": 80.489,
+            "back_angle_change_early_ascent_deg": 17.4516,
+            "hip_vertical_rise_early_ascent": 0.0436,
+            "max_abs_bar_deviation_foot_lengths": 0.248,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.2466,
+            "bar_deviation_at_standing_foot_lengths": 0.1265
+          }
+        },
+        {
+          "rep": 4,
+          "bottom_frame": 342,
+          "bottom_time_s": 13.68,
+          "metrics": {
+            "depth_margin": -0.1092,
+            "bottom_back_angle_deg": 57.9456,
+            "bottom_knee_angle_deg": 159.4066,
+            "bottom_hip_angle_deg": 144.2122,
+            "standing_back_angle_deg": 88.2782,
+            "early_ascent_back_angle_deg": 20.1405,
+            "back_angle_change_early_ascent_deg": -37.805,
+            "hip_vertical_rise_early_ascent": -0.0097,
+            "max_abs_bar_deviation_foot_lengths": 0.3183,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.3164,
+            "bar_deviation_at_standing_foot_lengths": -0.0827
+          }
+        },
+        {
+          "rep": 5,
+          "bottom_frame": 427,
+          "bottom_time_s": 17.08,
+          "metrics": {
+            "depth_margin": -0.2,
+            "bottom_back_angle_deg": 65.5402,
+            "bottom_knee_angle_deg": 178.1806,
+            "bottom_hip_angle_deg": 148.9752,
+            "standing_back_angle_deg": 82.1622,
+            "early_ascent_back_angle_deg": 65.9334,
+            "back_angle_change_early_ascent_deg": 0.3931,
+            "hip_vertical_rise_early_ascent": 0.0063,
+            "max_abs_bar_deviation_foot_lengths": 0.2591,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.2579,
+            "bar_deviation_at_standing_foot_lengths": -0.1076
+          }
+        },
+        {
+          "rep": 6,
+          "bottom_frame": 527,
+          "bottom_time_s": 21.08,
+          "metrics": {
+            "depth_margin": -0.1303,
+            "bottom_back_angle_deg": 52.2296,
+            "bottom_knee_angle_deg": 161.7792,
+            "bottom_hip_angle_deg": 148.4456,
+            "standing_back_angle_deg": 89.1662,
+            "early_ascent_back_angle_deg": 39.0827,
+            "back_angle_change_early_ascent_deg": -13.1469,
+            "hip_vertical_rise_early_ascent": -0.0719,
+            "max_abs_bar_deviation_foot_lengths": 0.25,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.2492,
+            "bar_deviation_at_standing_foot_lengths": -0.0754
+          }
+        },
+        {
+          "rep": 7,
+          "bottom_frame": 619,
+          "bottom_time_s": 24.76,
+          "metrics": {
+            "depth_margin": -0.1514,
+            "bottom_back_angle_deg": 55.7436,
+            "bottom_knee_angle_deg": 176.2957,
+            "bottom_hip_angle_deg": 133.3994,
+            "standing_back_angle_deg": 82.9301,
+            "early_ascent_back_angle_deg": 80.5092,
+            "back_angle_change_early_ascent_deg": 24.7656,
+            "hip_vertical_rise_early_ascent": 0.074,
+            "max_abs_bar_deviation_foot_lengths": 0.2454,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.2427,
+            "bar_deviation_at_standing_foot_lengths": 0.1277
+          }
+        },
+        {
+          "rep": 8,
+          "bottom_frame": 708,
+          "bottom_time_s": 28.32,
+          "metrics": {
+            "depth_margin": -0.1041,
+            "bottom_back_angle_deg": 68.288,
+            "bottom_knee_angle_deg": 145.2154,
+            "bottom_hip_angle_deg": 148.318,
+            "standing_back_angle_deg": 83.2932,
+            "early_ascent_back_angle_deg": 72.8701,
+            "back_angle_change_early_ascent_deg": 4.5821,
+            "hip_vertical_rise_early_ascent": -0.0687,
+            "max_abs_bar_deviation_foot_lengths": 0.3183,
+            "signed_bar_deviation_at_bottom_foot_lengths": 0.3176,
+            "bar_deviation_at_standing_foot_lengths": -0.0813
+          }
+        }
+      ],
+      "counts": {
+        "meets_standard": 0,
+        "does_not_meet_standard": 0,
+        "cannot_assess": 0
+      },
+      "feedback_status": "skipped_blocked",
+      "feedback_error": null,
+      "blocking_issues": [
+        {
+          "code": "multiple_people",
+          "title": "More than one person in frame",
+          "message": "More than one person was detected in 39% of sampled frames. Record one lifter at a time from the side so landmarks and bar path can be attributed to one person."
+        }
+      ],
+      "findings": [],
+      "keyframes": [
+        "Standing setup",
+        "Rep 1 \u00b7 bottom",
+        "Rep 1 \u00b7 early ascent",
+        "Rep 2 \u00b7 bottom",
+        "Rep 2 \u00b7 early ascent",
+        "Rep 3 \u00b7 bottom",
+        "Rep 3 \u00b7 early ascent",
+        "Rep 4 \u00b7 bottom",
+        "Rep 4 \u00b7 early ascent",
+        "Rep 5 \u00b7 bottom",
+        "Rep 5 \u00b7 early ascent",
+        "Rep 6 \u00b7 bottom",
+        "Rep 6 \u00b7 early ascent",
+        "Rep 7 \u00b7 bottom",
+        "Rep 7 \u00b7 early ascent",
+        "Rep 8 \u00b7 bottom",
+        "Rep 8 \u00b7 early ascent"
+      ]
+    }
+  ]
+}

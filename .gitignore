@@ -1,0 +1,23 @@
+.env
+.env.local
+.DS_Store
+*.log
+
+# Python engine
+engine/.venv/
+engine/.pytest_cache/
+engine/.data/
+**/__pycache__/
+*.pyc
+
+# Web
+web/node_modules/
+web/.next/
+web/out/
+web/test-results/
+web/playwright-report/
+web/e2e_tmp.mjs
+
+# job data / local scratch
+tmp/
+.data/

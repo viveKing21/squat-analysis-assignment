@@ -1,0 +1,647 @@
+# Document-derived skill for side-view barbell squat assessment.
+# Source: "The Squat" reference document appended to AI_Engineer_Hiring_Assignment.pdf
+# Page convention: reference_page 1-35 == supplied PDF pages 4-38 (pdf_page = reference_page + 3).
+#
+# Used by TWO consumers:
+#   1. engine/app/skill/evaluator.py  -> deterministic measurements and verdicts
+#   2. engine/app/pipeline/agent.py   -> prompt for the embedded LLM feedback agent
+# Change a rule here and the next analysis uses it; no application code changes required.
+
+skill:
+  id: squat
+  name: "Barbell Squat Technique Assessment"
+  version: "1.0.0"
+  source_title: "The Squat (reference document appended to the hiring assignment)"
+  source_file: "AI_Engineer_Hiring_Assignment.pdf"
+  reference_pages: "1-35 (supplied PDF pages 4-38; pdf_page = reference_page + 3)"
+  preferred_style: "Low-bar back squat described in the supplied document"
+  summary: >-
+    Standards for assessing a barbell back squat from a side-view video. The
+    document describes the low-bar back squat, the depth requirement (hip joint
+    below the top of the patella), the vertical bar path over the midfoot, the
+    diagnostic angles, hip drive, gaze, bar placement and teaching cues. Some of
+    its standards are qualitative or concern things a single side view cannot see.
+
+verdicts:
+  meets_standard: >-
+    Observed evidence satisfies the document criterion.
+  does_not_meet_standard: >-
+    Observed evidence clearly contradicts the document criterion.
+  cannot_assess: >-
+    The video, tracking quality, or camera angle does not provide enough reliable
+    evidence for this criterion, or the criterion is not observable from a side
+    view. This verdict is preferred over guessing.
+
+quality_rules:
+  min_landmark_visibility: 0.5
+  min_tracking_valid_fraction: 0.6
+  min_bar_tracker_confidence: 0.45
+  multiple_people_frame_fraction: 0.25
+  min_reps_required: 1
+  sample_fps: 12.0
+  keyframe_early_ascent_delay_s: 0.35
+
+global_rules:
+  - "Use only the criteria and thresholds in this skill. Do not add squat advice or numeric thresholds from general knowledge and present them as requirements."
+  - "The document gives numeric thresholds for very few criteria. Where the document is qualitative, do not invent pass/fail cutoffs; use the qualitative guidance and prefer cannot_assess when the evidence is ambiguous."
+  - 'A criterion with observability.from_side_view: "no" is never scored from a side-view video; report cannot_assess with its stated reason.'
+  - "Deterministic verdicts (evaluation: deterministic) are computed by the measurement engine and are final. The agent may explain them and select coaching cues but must not change their verdict or measurement."
+  - "Only the agent criteria (evaluation: agent) are judged by the LLM agent, using the supplied keyframes, metrics and agent_guidance. Every criterion must get a verdict for every detected repetition."
+  - "If a video has a blocking quality issue (multiple people, no repetitions detected, or insufficient valid tracking), do not score technique; every criterion is cannot_assess."
+  - "Numeric tolerances whose threshold_provenance is implementation_assumption are engineering choices, not document requirements. Disclose them when they affect a verdict."
+  - "Every finding must cite its source reference_page and section, include its evidence timestamp/frame, and state uncertainty when it affects the conclusion."
+  - "Coaching cues must be grounded in the document's language (coaching_cues / quotes). Keep them short and actionable."
+
+assumptions:
+  - id: patella_top_offset
+    value: 0.06
+    unit: "fraction of shank length"
+    applies_to: [depth]
+    rationale: >-
+      The document compares the hip joint to the top of the patella. Pose
+      landmarks approximate joint centres, so the knee landmark sits slightly
+      below the top of the patella. We shift the knee reference upward by 6% of
+      the measured knee-to-ankle distance before comparing heights. This is an
+      implementation assumption, not a document measurement.
+    disclosed_to_user: true
+  - id: bar_deviation_tolerance
+    value: 0.10
+    unit: "foot lengths"
+    applies_to: [bar_path_midfoot]
+    rationale: >-
+      The document requires the bar directly over the midfoot through the whole
+      range of motion but gives no numeric tolerance. 10% of the visible foot
+      length is used as the allowed maximum horizontal deviation per rep to
+      absorb landmark and tracker noise for estimated bar and midfoot positions.
+    disclosed_to_user: true
+  - id: midfoot_definition
+    value: "midpoint of heel and toe (foot_index) landmarks"
+    applies_to: [bar_path_midfoot]
+    rationale: >-
+      The document defines the midfoot as halfway between either end of the sole.
+      We estimate it as the midpoint of the heel and foot-index landmarks on the
+      more visible side.
+    disclosed_to_user: true
+  - id: bar_position_estimate
+    value: "OpenCV plate/hub tracker seeded from an upper-body circle; wrist/shoulder proxy fallback"
+    applies_to: [bar_path_midfoot]
+    rationale: >-
+      Pose models do not provide a barbell landmark. When the weight plate is
+      visible from the side, its centre is tracked as the bar position. If no
+      plate can be tracked, the midpoint of the wrists (or shoulders) is used as
+      a labelled proxy. Bar position is always reported as an estimate.
+    disclosed_to_user: true
+  - id: sampling_rate
+    value: 12.0
+    unit: "samples per second"
+    applies_to: [depth, bar_path_midfoot, back_angle, hip_drive]
+    rationale: >-
+      Squat repetitions last several seconds; 12 samples per second is enough to
+      locate the bottom and early ascent while keeping processing time bounded.
+    disclosed_to_user: true
+  - id: camera_assumption
+    value: "camera approximately level and perpendicular to the lifter's sagittal plane"
+    applies_to: [depth, bar_path_midfoot, back_angle, hip_drive]
+    rationale: >-
+      Image-plane angles and height comparisons assume a level side-on camera.
+      Tilt or perspective error degrades measurements and is listed as uncertainty.
+    disclosed_to_user: true
+
+criteria:
+  - id: depth
+    title: "Squat depth"
+    short_title: "Depth"
+    category: technique
+    source:
+      reference_page: 2
+      pdf_page: 5
+      section: "The Squat - Figure 2-1 (Depth landmarks for the full squat)"
+      figure: "Figure 2-1"
+      quote: >-
+        The top of the patella (A) and the hip joint, as identified by the apex in
+        the crease of the shorts (B). The B side of the plane formed by these two
+        points must drop below parallel with the ground.
+    supporting_sources:
+      - reference_page: 15
+        pdf_page: 18
+        section: "Squat Depth - Safety and Importance"
+        quote: >-
+          Correctly is deep, with hips dropping below level with the top of the
+          patellas (see Figure 2-1). Correctly is therefore full range of motion.
+      - reference_page: 35
+        pdf_page: 38
+        section: "The Important Things You're Going to Do Wrong"
+        quote: >-
+          Depth: You're probably going to squat to a position above parallel.
+    standard: >-
+      At the bottom of each repetition the hip joint (hip crease) drops below the
+      level of the top of the patella. A squat that stops above this level is a
+      partial squat.
+    observability:
+      from_side_view: "yes"
+      reason: >-
+        Hip and knee are visible in a true side view. Camera tilt, cropping, or
+        occlusion can still affect the comparison.
+    evaluation: deterministic
+    measurement:
+      metric: depth_margin
+      claim: "Hip joint is below the top of the patella at the bottom of the rep"
+      operator: ">="
+      threshold: 0.0
+      units: "fraction of frame height (hip joint minus estimated top of patella; positive = hip below patella top)"
+      threshold_provenance: document
+      assumption_ids: [patella_top_offset, camera_assumption]
+      required_landmarks: [hip, knee, ankle]
+      aggregation: at_bottom
+    evidence: [bottom_keyframe, skeleton_overlay, horizontal_depth_line]
+    coaching_cues:
+      - "Descend until the hip crease is below the top of your knees, then drive back up; do not stop above parallel."
+    uncertainty_notes:
+      - "Pose landmarks approximate joint centres; the top of the patella is estimated from the knee landmark and shank length. Camera tilt and clothing can shift the apparent hip crease."
+
+  - id: bar_path_midfoot
+    title: "Bar path vertically over the midfoot"
+    short_title: "Bar path"
+    category: technique
+    source:
+      reference_page: 11
+      pdf_page: 14
+      section: "Loaded Human Movement"
+      figure: "Figure 2-5"
+      quote: >-
+        Keeping the 315-pound bar directly over the midfoot through the complete
+        range of motion (ROM) constitutes the most efficient way the work should
+        be done during the lift.
+    supporting_sources:
+      - reference_page: 6
+        pdf_page: 9
+        section: "Loaded Human Movement"
+        quote: >-
+          So not only is a straight line the shortest distance between two points,
+          but a straight vertical line is also the most efficient bar path for a
+          barbell moving through space in a gravitational framework.
+      - reference_page: 11
+        pdf_page: 14
+        section: "Loaded Human Movement"
+        quote: >-
+          So, "good technique" in barbell training is easily and understandably
+          defined as the ability of the lifter to keep the bar vertically aligned
+          with the balance point.
+      - reference_page: 8
+        pdf_page: 11
+        section: "Loaded Human Movement - Figure 2-4 / Figure 2-5"
+        quote: >-
+          It should be intuitively obvious that the lifter/barbell system will be
+          in balance when it is directly over the middle of the foot, with the
+          midfoot position - right under the arch of the foot - being the point of
+          interaction with the ground that is the farthest away from both the
+          forward and rearward edges of contact.
+    standard: >-
+      The barbell stays vertically aligned over the middle of the foot throughout
+      each repetition, keeping the bar path as close to a vertical line over the
+      midfoot as possible.
+    observability:
+      from_side_view: "partial"
+      reason: >-
+        Requires the bar or plate to be visible in the side view and a visible
+        foot to estimate the midfoot. The bar and midfoot are estimates, not
+        pose landmarks.
+    evaluation: deterministic
+    measurement:
+      metric: max_abs_bar_deviation_foot_lengths
+      claim: "Bar stays vertically aligned over the midfoot throughout the rep"
+      operator: "<="
+      threshold: 0.10
+      units: "foot lengths (maximum absolute horizontal bar offset from the midfoot during the rep)"
+      threshold_provenance: implementation_assumption
+      assumption_ids: [bar_deviation_tolerance, midfoot_definition, bar_position_estimate, camera_assumption]
+      required: [bar, foot]
+      aggregation: max_over_rep
+    evidence: [bar_path_trail, midfoot_line, worst_frame]
+    coaching_cues:
+      - "Keep the bar stacked over the middle of your foot for the whole rep; if it drifts forward or back, adjust your balance so the bar travels in a vertical line over the midfoot."
+    uncertainty_notes:
+      - "Bar position is estimated from plate tracking (or a wrist/shoulder proxy), and midfoot is estimated from heel and toe landmarks. The 10% foot-length tolerance is an implementation assumption, not a document threshold."
+
+  - id: back_angle
+    title: "Torso / back angle"
+    short_title: "Back angle"
+    category: technique
+    source:
+      reference_page: 22
+      pdf_page: 25
+      section: "Generating hip drive - bottom position cues (Figure 2-13)"
+      figure: "Figure 2-13"
+      quote: >-
+        Also notice that your back is inclined at about a 45-degree angle, not at
+        all vertical. You may think it's vertical, but it won't be and it's not
+        supposed to be.
+    supporting_sources:
+      - reference_page: 32
+        pdf_page: 35
+        section: "Adding the bar - Figure 2-22"
+        figure: "Figure 2-22"
+        quote: >-
+          The correct angle is produced when the bar is just below the spine of
+          the scapula and directly over the middle of the foot, the back is held
+          tight in lumbar and thoracic extension, the knees are parallel to the
+          correctly placed feet, and the correct depth is reached.
+      - reference_page: 35
+        pdf_page: 38
+        section: "The Important Things You're Going to Do Wrong"
+        quote: >-
+          Back angle: Your back will (usually) be too vertical, due to a faulty
+          mental picture of what your hips do when you squat or due to the
+          incorrect placement of the bar on your back, or your back will be too
+          horizontal, due to your failure to keep your chest up. Either error will
+          adversely affect hip drive and depth.
+    standard: >-
+      The torso is inclined forward at the bottom at about a 45-degree angle to
+      the floor (not vertical), and it is neither too vertical nor too horizontal
+      during the squat. The back angle should support hip drive, depth and balance
+      over the midfoot.
+    observability:
+      from_side_view: "partial"
+      reason: >-
+        Torso inclination is measurable in the image plane, but the document
+        gives only an approximate cue ("about 45 degrees") and qualitative error
+        descriptions, not a numeric pass range.
+    evaluation: agent
+    metrics: [bottom_back_angle_deg, early_ascent_back_angle_deg, back_angle_change_early_ascent_deg]
+    evidence: [bottom_keyframe, early_ascent_keyframe, computed_angles]
+    agent_guidance: |
+      Use the measured back angle (torso line from hip to shoulder, degrees above
+      horizontal) at the bottom and early ascent together with the keyframes. The
+      document describes the bottom back angle as "about a 45-degree angle, not
+      at all vertical" and warns that too vertical or too horizontal a back
+      adversely affects hip drive and depth. It does not define a numeric pass
+      range, so do not invent cutoffs.
+      - meets_standard: the measured angle and frames clearly show an inclined
+        torso consistent with the document's description (roughly midway between
+        vertical and horizontal) throughout the rep.
+      - does_not_meet_standard: the torso is clearly too vertical (upright, close
+        to vertical) or clearly too horizontal (folded over, near the floor) in a
+        way that matches the document's described errors.
+      - cannot_assess: the torso or hip is occluded/cropped in the keyframes, or
+        the case is borderline where the qualitative description does not give a
+        clear answer. State the measured angle and why it is ambiguous.
+    coaching_cues:
+      - "At the bottom your back should be inclined at about 45 degrees to the floor, not vertical: sit back and lean forward enough to keep the bar over the middle of the foot."
+      - "If your back is too vertical, sit back and lean forward; if it is too horizontal, keep your chest up."
+    uncertainty_notes:
+      - "Back angle is computed from hip and shoulder landmarks in the image plane; it is approximate and the document gives no exact numeric range."
+
+  - id: hip_drive
+    title: "Hip drive out of the bottom"
+    short_title: "Hip drive"
+    category: technique
+    source:
+      reference_page: 22
+      pdf_page: 25
+      section: "Generating hip drive"
+      figure: "Figure 2-14"
+      quote: >-
+        After you've established the bottom position, come up out of the bottom
+        by driving your butt straight up in the air. Up, not forward.
+    supporting_sources:
+      - reference_page: 32
+        pdf_page: 35
+        section: "Adding the bar"
+        quote: >-
+          Just go down and immediately come back up, driving your butt straight
+          up, not forward, out of the bottom.
+      - reference_page: 35
+        pdf_page: 38
+        section: "The Important Things You're Going to Do Wrong"
+        quote: >-
+          Hip drive: You will lift your chest instead of driving your hips up.
+          This will kill your power out of the bottom by making your back angle
+          too vertical.
+    standard: >-
+      On the ascent, hip extension initiates the drive straight up out of the
+      bottom. The lifter does not lift the chest first, which would make the back
+      angle more vertical and kill hip drive.
+    observability:
+      from_side_view: "partial"
+      reason: >-
+        The bottom-to-early-ascent transition is visible in a side view, but the
+        document gives no numeric threshold for hip drive; it is a qualitative
+        movement-pattern judgment.
+    evaluation: agent
+    metrics: [bottom_back_angle_deg, early_ascent_back_angle_deg, back_angle_change_early_ascent_deg, hip_vertical_rise_early_ascent]
+    evidence: [bottom_keyframe, early_ascent_keyframe, computed_angles]
+    agent_guidance: |
+      Compare the bottom keyframe with the early-ascent keyframe (about 0.35 s
+      after the bottom) and use the angle change. The document says to drive the
+      hips straight up out of the bottom and warns that lifting the chest first
+      makes the back angle too vertical and kills hip drive.
+      - meets_standard: the hips/butt lead the drive upward and the torso angle
+        stays stable or opens only as the hips rise.
+      - does_not_meet_standard: the chest/torso rises first, visibly opening the
+        torso toward vertical before the hips have risen.
+      - cannot_assess: keyframes are too occluded, blurred, or do not include a
+        clear bottom and early-ascent transition. Do not guess from a single frame.
+    coaching_cues:
+      - "Drive your hips straight up out of the bottom - think of a chain hooked to your hips pulling straight up, rather than lifting your chest."
+    uncertainty_notes:
+      - "Judged from two keyframes and an approximate torso-angle change; fast or shallow reps and occlusion make the transition harder to see."
+
+  - id: gaze_direction
+    title: "Eye gaze and chin position"
+    short_title: "Gaze"
+    category: technique
+    source:
+      reference_page: 26
+      pdf_page: 29
+      section: "Generating hip drive"
+      quote: >-
+        To correct the error of looking up, fix your eyes on a position on the
+        floor 4 or 5 feet in front of you.
+    supporting_sources:
+      - reference_page: 35
+        pdf_page: 38
+        section: "The Important Things You're Going to Do Wrong"
+        quote: >-
+          Eye gaze: You will fail to look down. This will kill your hip drive.
+    standard: >-
+      The lifter looks down toward a point on the floor about 4 to 5 feet in front
+      of them, with the chin down and the neck in a normal position, rather than
+      looking up at the ceiling.
+    observability:
+      from_side_view: "partial"
+      reason: >-
+        Head and chin orientation can be seen in a side view only when the head
+        is visible, unoccluded, in frame, and large enough to judge.
+    evaluation: agent
+    metrics: []
+    evidence: [bottom_keyframe, early_ascent_keyframe]
+    agent_guidance: |
+      Inspect head and chin orientation in the keyframes. The document says to
+      look down at a spot on the floor 4-5 feet ahead and warns that looking up
+      kills hip drive.
+      - meets_standard: the head/chin is clearly directed down or level-down,
+        facing toward the floor ahead, with no upward gaze.
+      - does_not_meet_standard: the chin is clearly lifted and the head is tilted
+        back with an upward gaze toward the ceiling.
+      - cannot_assess: the head is occluded, cropped out, turned away, too small,
+        or otherwise not clear enough to distinguish. Do not infer gaze from the
+        torso angle alone.
+    coaching_cues:
+      - "Look down at a spot on the floor about 4 to 5 feet in front of you and keep your chin down throughout the rep."
+    uncertainty_notes:
+      - "Gaze direction is judged from head/chin posture in still keyframes; eyes and exact gaze point are not measurable."
+
+  - id: bar_placement_on_back
+    title: "Bar placement on the back"
+    short_title: "Bar placement"
+    category: setup
+    source:
+      reference_page: 13
+      pdf_page: 16
+      section: "Loaded Human Movement"
+      figure: "Figure 2-19"
+      quote: >-
+        The bar should therefore be in the lowest secure position it can occupy on
+        the back, right below the spine of the scapula - that bump on your
+        shoulder blade you can feel when you reach across and touch the back of
+        your shoulder.
+    supporting_sources:
+      - reference_page: 35
+        pdf_page: 38
+        section: "The Important Things You're Going to Do Wrong"
+        quote: >-
+          Bar placement: You will place the bar too high on your back. This will
+          adversely affect your back angle and your hip drive.
+    standard: >-
+      The bar rests in the lowest secure position on the back, just below the spine
+      of the scapula (low-bar position), not high on the traps.
+    observability:
+      from_side_view: "partial"
+      reason: >-
+        The bar's height relative to the shoulder blade region is only visible if
+        the upper back and bar are clearly shown. Plates, rack, arms or clothing
+        often occlude it in a side view.
+    evaluation: agent
+    metrics: []
+    evidence: [standing_keyframe, bottom_keyframe]
+    agent_guidance: |
+      Only score this criterion when the keyframes clearly show where the bar sits
+      relative to the upper back / shoulder-blade region. The document requires a
+      low-bar position just below the spine of the scapula and warns against
+      placing the bar too high on the traps.
+      - meets_standard: the bar is clearly on the low upper back, just below the
+        area of the shoulder blades.
+      - does_not_meet_standard: the bar is clearly high on top of the traps/neck
+        base.
+      - cannot_assess: the plates, arms, body, or crop obscure the bar's contact
+        with the back, or only the end of the bar/plate is visible. Do not guess
+        bar placement from the plate's height alone.
+    coaching_cues:
+      - "Place the bar just below the spine of your shoulder blades, not high on your traps."
+    uncertainty_notes:
+      - "Bar-to-back contact is frequently occluded in side-view videos; this criterion will often be cannot_assess."
+
+  - id: knee_tracking
+    title: "Knees shoved out / tracking over the feet"
+    short_title: "Knee tracking"
+    category: technique
+    source:
+      reference_page: 14
+      pdf_page: 17
+      section: "Loaded Human Movement"
+      quote: >-
+        When we use a moderate stance with shoulder-width heels, toes pointing out
+        at about 30 degrees, and knees shoved out so that the thighs stay parallel
+        to the feet, then the groin muscles stretch out as the hips are lowered.
+    supporting_sources:
+      - reference_page: 35
+        pdf_page: 38
+        section: "The Important Things You're Going to Do Wrong"
+        quote: >-
+          Knee position: You will fail to shove your knees out as you start down.
+          This will make correct depth hard to attain and will kill your hip drive.
+    standard: >-
+      The knees are shoved out during the descent so they track in line with the
+      feet and the thighs stay parallel to the feet.
+    observability:
+      from_side_view: "no"
+      reason: >-
+        Knee position relative to the feet (knee valgus/varus, "knees out") is a
+        frontal-plane measurement. A single side view cannot see both knees and
+        feet, so this criterion needs a front or rear view.
+    evaluation: not_assessable
+    coaching_cues:
+      - "Shove your knees out as you start down so they track in line with your feet."
+    uncertainty_notes:
+      - "Requires a front or rear view; not scored from a side-view video."
+
+  - id: stance_width_toe_out
+    title: "Stance width and toe-out angle"
+    short_title: "Stance"
+    category: setup
+    source:
+      reference_page: 19
+      pdf_page: 22
+      section: "Generating hip drive"
+      figure: "Figure 2-12"
+      quote: >-
+        We will use a fairly neutral foot placement, with the heels about shoulder
+        width apart and the toes pointed out at about 30 degrees.
+    supporting_sources:
+      - reference_page: 35
+        pdf_page: 38
+        section: "The Important Things You're Going to Do Wrong"
+        quote: >-
+          Stance: Your stance will be either too narrow or too wide, with your toes
+          usually pointed too forward. This will result in a squat that is not
+          below parallel.
+    standard: >-
+      Heels are placed about shoulder-width apart with the toes pointed out about
+      30 degrees.
+    observability:
+      from_side_view: "no"
+      reason: >-
+        Stance width and toe-out angle are frontal-plane measurements. A side view
+        shows the feet nearly in line and cannot measure width or toe angle;
+        requires a front, rear or overhead view.
+    evaluation: not_assessable
+    coaching_cues:
+      - "Set your heels about shoulder-width apart and point your toes out about 30 degrees."
+    uncertainty_notes:
+      - "Requires a front, rear or overhead view; not scored from a side-view video."
+
+  - id: grip_wrist_elbows
+    title: "Grip, wrist alignment and elbows"
+    short_title: "Grip & wrists"
+    category: setup
+    source:
+      reference_page: 28
+      pdf_page: 31
+      section: "Adding the bar - Figure 2-18"
+      figure: "Figure 2-18"
+      quote: >-
+        The thumbs should be placed on top of the bar so that the wrists can be
+        held in a straight line with the forearms. The elbows should be cranked up
+        to trap the bar between the hands and the back.
+    supporting_sources:
+      - reference_page: 28
+        pdf_page: 31
+        section: "Adding the bar - Figure 2-17"
+        figure: "Figure 2-17"
+        quote: >-
+          A narrower grip allows a flexible person to better support the bar with
+          the posterior muscles of the shoulders when the elbows are lifted, and a
+          wider grip allows an inflexible person to get more comfortable under the
+          bar.
+    standard: >-
+      The thumbs are placed on top of the bar, the wrists are held straight in line
+      with the forearms, and the elbows are lifted to trap the bar between the
+      hands and the back.
+    observability:
+      from_side_view: "no"
+      reason: >-
+        Hands, wrists, thumbs and elbows are usually hidden behind plates or the
+        body in a side view, and grip width/rotation is best seen from behind. Not
+        reliably assessable from a side-view video.
+    evaluation: not_assessable
+    coaching_cues:
+      - "Put your thumbs on top of the bar, keep your wrists straight in line with your forearms, and lift your elbows to trap the bar against your back."
+    uncertainty_notes:
+      - "Requires a rear or oblique view with hands visible; not scored from a side-view video."
+
+  - id: spine_position
+    title: "Flat, tight back (lumbar and thoracic extension)"
+    short_title: "Back tightness"
+    category: technique
+    source:
+      reference_page: 22
+      pdf_page: 25
+      section: "Generating hip drive"
+      quote: >-
+        Your back should be as flat as you can get it, but if it's not perfect,
+        we'll fix it later.
+    supporting_sources:
+      - reference_page: 32
+        pdf_page: 35
+        section: "Adding the bar - Figure 2-22"
+        figure: "Figure 2-22"
+        quote: >-
+          The correct angle is produced when the bar is just below the spine of
+          the scapula and directly over the middle of the foot, the back is held
+          tight in lumbar and thoracic extension, the knees are parallel to the
+          correctly placed feet, and the correct depth is reached.
+    standard: >-
+      The back is held flat and tight in lumbar and thoracic extension throughout
+      the squat without rounding.
+    observability:
+      from_side_view: "no"
+      reason: >-
+        A two-point torso line from pose landmarks cannot measure spinal
+        curvature, and plates, clothing or depth of field can hide rounding. A
+        coarse visual impression from an unobstructed side view is possible for a
+        coach but is not reliable enough for automated scoring, so it is not
+        scored here.
+    evaluation: not_assessable
+    coaching_cues:
+      - "Keep your back flat and tight in lumbar and thoracic extension throughout the squat."
+    uncertainty_notes:
+      - "Not scored automatically; needs an unobstructed view or a coach to judge spinal position."
+
+  - id: rack_height_and_racking
+    title: "Rack height and safe unracking/racking"
+    short_title: "Rack safety"
+    category: setup
+    source:
+      reference_page: 26
+      pdf_page: 29
+      section: "Adding the bar"
+      quote: >-
+        Set the rack height so that the bar in the rack is at about the level of
+        your mid-sternum.
+    supporting_sources:
+      - reference_page: 30
+        pdf_page: 33
+        section: "Adding the bar"
+        quote: >-
+          First and foremost, ALWAYS STEP BACK OUT OF THE RACK. ALWAYS. NEVER PUT
+          THE BAR BACK IN THE RACK BY STEPPING BACKWARDS. NEVER.
+    standard: >-
+      The rack height places the bar at about mid-sternum; the lifter steps back
+      out of the rack to unrack and never puts the bar back by stepping
+      backwards.
+    observability:
+      from_side_view: "no"
+      reason: >-
+        Rack height and unracking/racking usually happen before or after the
+        squat clip or are cropped out; they cannot be assessed from the squat
+        repetitions alone.
+    evaluation: not_assessable
+    coaching_cues:
+      - "Set the rack so the bar is about at mid-sternum, step back out of the rack, and never rack the bar by stepping backwards."
+    uncertainty_notes:
+      - "Requires video of the rack setup and unracking/racking; not scored from the squat clip."
+
+  - id: breathing_bracing
+    title: "Breath and brace"
+    short_title: "Breathing"
+    category: technique
+    source:
+      reference_page: 32
+      pdf_page: 35
+      section: "Adding the bar"
+      quote: >-
+        Now, take a big breath and hold it, look down at a spot on the floor about
+        4-5 feet in front of you, and squat.
+    standard: >-
+      Before descending, the lifter takes a big breath and holds it (bracing) and
+      squats while holding it.
+    observability:
+      from_side_view: "no"
+      reason: >-
+        Breathing and bracing cannot be observed from pose landmarks or ordinary
+        video frames.
+    evaluation: not_assessable
+    coaching_cues:
+      - "Take a big breath and hold it before you squat, then descend."
+    uncertainty_notes:
+      - "Not visible in side-view video; not scored."
