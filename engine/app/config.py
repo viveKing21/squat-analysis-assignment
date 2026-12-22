@@ -57,8 +57,15 @@ class Settings:
             or ""
         )
         self.llm_base_url = os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
-        self.llm_model = os.getenv("LLM_MODEL", "google/gemini-2.5-flash")
-        self.llm_timeout_s = float(os.getenv("LLM_TIMEOUT_S", "90"))
+        # Default is the free NVIDIA Nemotron 3.5 Super VL vision-language model on OpenRouter.
+        # Swap to any other vision-capable model ID via LLM_MODEL.
+        self.llm_model = os.getenv("LLM_MODEL", "nvidia/nemotron-3.5-super-vl:free")
+        self.llm_fallback_models = [
+            m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "").split(",") if m.strip()
+        ]
+        self.llm_timeout_s = float(os.getenv("LLM_TIMEOUT_S", "120"))
+        self.llm_max_tokens = int(os.getenv("LLM_MAX_TOKENS", "6000"))
+        self.llm_max_retries = int(os.getenv("LLM_MAX_RETRIES", "4"))
         self.llm_disabled = _env_bool("LLM_DISABLED", False)
         self.llm_max_images = int(os.getenv("LLM_MAX_IMAGES", "16"))
 

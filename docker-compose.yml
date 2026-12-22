@@ -12,7 +12,11 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
       MAX_DURATION_S: ${MAX_DURATION_S:-60}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://openrouter.ai/api/v1}
-      LLM_MODEL: ${LLM_MODEL:-google/gemini-2.5-flash}
+      LLM_MODEL: ${LLM_MODEL:-nvidia/nemotron-3.5-super-vl:free}
+      LLM_FALLBACK_MODELS: ${LLM_FALLBACK_MODELS:-}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-4}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-6000}
+      LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-120}
       LLM_API_KEY: ${LLM_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

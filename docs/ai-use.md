@@ -83,11 +83,15 @@ output that mattered for accuracy.
 
 ## What was NOT verified with AI
 
-- **No live external LLM call** was made: no `OPENROUTER_API_KEY`/`LLM_API_KEY` was configured in
-  the build environment. The agent path was exercised with a local mock OpenAI-compatible server
-  returning a schema-valid response, and the unavailable/failed/retry paths were implemented and
-  reviewed. Adding a key and pressing **Retry AI feedback** (or re-running a video) is the only
-  remaining manual step to see real agent judgments and prose.
+- **No successful live external LLM call** was captured: the build environment initially had no
+  provider key, and the agent path was exercised with a local mock OpenAI-compatible server
+  returning a schema-valid response. A gitignored `.env` is now configured with an OpenRouter key
+  and `LLM_MODEL=nvidia/nemotron-3.5-super-vl:free`; live attempts hit upstream HTTP 503
+  (`content safety screening is temporarily unavailable`) for image requests, while other free
+  models were rate-limited upstream. The unavailable/failed/retry paths were implemented and
+  verified (friendly 503 message after 4 retries with backoff). Pressing **Retry AI feedback**
+  when the free provider recovers (or switching `LLM_MODEL`) is the remaining step to capture
+  real agent judgments and prose.
 - Docker Compose was not run here because the Docker daemon was unavailable; native local launch
   is verified.
 

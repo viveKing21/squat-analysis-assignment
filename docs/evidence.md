@@ -5,13 +5,18 @@ environment. Raw results: `docs/evidence/run-manifest.json`,
 `docs/evidence/common-sample-result.json`, `docs/evidence/difficult-split-screen-result.json`.
 Screenshots: `docs/evidence/01…08-*.png`.
 
-> **LLM status in these runs:** no external LLM key was configured in the build environment, so the
-> two recorded runs show `feedback_status: "unavailable"` and agent criteria as `cannot_assess`
+> **LLM status in these runs:** the two recorded runs were made with no external LLM key
+> configured, so they show `feedback_status: "unavailable"` and agent criteria as `cannot_assess`
 > with the “AI visual feedback isn’t enabled yet” banner. Deterministic findings, overlays,
 > keyframes and explanations/cues are complete. The agent call/merge path was separately verified
-> with a local OpenAI-compatible mock server (reported below and in `docs/ai-use.md`). Add
-> `OPENROUTER_API_KEY` to `.env`, restart the engine and click **Retry AI feedback** (or re-run)
-> to generate live agent findings.
+> with a local OpenAI-compatible mock server (reported below and in `docs/ai-use.md`).
+>
+> A gitignored `.env` is now configured with an OpenRouter key and the requested free model
+> `nvidia/nemotron-3.5-super-vl:free` (retries up to 4 times with backoff). Live attempts during
+> the build returned upstream HTTP 503 (`content safety screening is temporarily unavailable`)
+> for image requests, and the other free OpenRouter models were rate-limited upstream. The report
+> therefore still falls back gracefully to **cannot assess** + **Retry AI feedback**. Retry when
+> the provider recovers or switch `LLM_MODEL` to another vision model.
 
 ## 1. Common sample (required)
 

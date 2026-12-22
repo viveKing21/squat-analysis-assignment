@@ -119,7 +119,9 @@ Copy `.env.example` → `.env` at the repo root. The engine loads it automatical
 | Variable | Default | Used by | Notes |
 |---|---|---|---|
 | `OPENROUTER_API_KEY` | — | engine | Primary LLM key. Also accepts `LLM_API_KEY` or `OPENAI_API_KEY`. Without any key, deterministic findings still work; agent criteria are marked `cannot_assess` and a **Retry AI feedback** button appears in the report. |
-| `LLM_MODEL` | `google/gemini-2.5-flash` | engine | Any vision-capable model on your provider. |
+| `LLM_MODEL` | `nvidia/nemotron-3.5-super-vl:free` | engine | Free vision-language model on OpenRouter. Swap to any vision model ID (a small paid model is faster and less rate-limited). |
+| `LLM_FALLBACK_MODELS` | empty | engine | Optional comma-separated fallback model IDs tried when the provider is busy/rate-limited. |
+| `LLM_MAX_RETRIES` / `LLM_TIMEOUT_S` / `LLM_MAX_TOKENS` | `4` / `120` / `6000` | engine | Retry/backoff and output limits for the feedback agent. |
 | `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | engine | Any OpenAI-compatible endpoint (including local Ollama). |
 | `LLM_DISABLED` | `0` | engine | Set `1` to force deterministic-only mode. |
 | `LLM_MAX_IMAGES` | `16` | engine | Max keyframes sent to the agent per video. |
@@ -134,7 +136,7 @@ Copy `.env.example` → `.env` at the repo root. The engine loads it automatical
 ### Enabling the LLM feedback agent
 
 The deterministic checks (depth, bar path) and all explanations/cues work without any API key.
-To enable the agent criteria (back angle, hip drive, gaze, bar placement), add a key:
+The default model is **`nvidia/nemotron-3.5-super-vl:free`** on OpenRouter (free vision-language model; accepts text, images and video). The agent automatically retries with backoff (up to 4 times) when the free provider is busy or rate-limited. To enable the agent criteria (back angle, hip drive, gaze, bar placement), add a key:
 
 ```bash
 echo 'OPENROUTER_API_KEY=sk-or-...' >> .env
@@ -142,10 +144,16 @@ echo 'OPENROUTER_API_KEY=sk-or-...' >> .env
 # "Retry AI feedback" on an existing result.
 ```
 
-The agent path was verified end-to-end with a local OpenAI-compatible mock server during the
-build (see `docs/ai-use.md`), because no external LLM key was configured in the build
-environment. The evidence run in `docs/evidence/` therefore shows the deterministic result
-plus the explicit “AI visual feedback isn’t enabled yet” state.
+A local `.env` has been prepared with an OpenRouter key and
+`LLM_MODEL=nvidia/nemotron-3.5-super-vl:free` (gitignored — never commit it). During the live
+attempt, OpenRouter/NVIDIA returned HTTP 503 (`content safety screening is temporarily
+unavailable`) for image requests and the other free models were rate-limited upstream; the agent
+retries 4 times with backoff and the report falls back to the explicit “AI visual feedback”
+banner + **Retry AI feedback** button. The recorded evidence run in `docs/evidence/` was made
+before the key was configured and shows the deterministic result plus the explicit “AI visual
+feedback isn’t enabled yet” state; the agent call/merge path was also verified with a local
+OpenAI-compatible mock server (see `docs/ai-use.md`). Retry when the free provider recovers, or
+set `LLM_MODEL` to another vision model.
 
 ## How it works
 

@@ -6,10 +6,45 @@ import re
 import time
 from typing import Any, Literal
 
-from openai import OpenAI
+from openai import APIConnectionError, APITimeoutError, OpenAI
 from pydantic import BaseModel, Field, ValidationError
 
 from ..config import settings
+
+RETRYABLE_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
+RETRY_BACKOFF_SECONDS = [1.5, 3.0, 6.0, 10.0]
+
+
+def _friendly_error(exc: Exception) -> str:
+    status = getattr(exc, "status_code", None)
+    if status in {401, 403}:
+        return (
+            f"The feedback model rejected the API key (HTTP {status}). "
+            "Check OPENROUTER_API_KEY / LLM_API_KEY on the engine."
+        )
+    if status == 402:
+        return (
+            "The LLM provider reports insufficient credits (HTTP 402). "
+            "Set LLM_MODEL=nvidia/nemotron-3.5-super-vl:free (or another free model) and try again."
+        )
+    if status == 429:
+        return (
+            "The feedback model is rate-limited right now (HTTP 429). Free OpenRouter models share "
+            "a busy pool — retry in a moment or switch LLM_MODEL."
+        )
+    if status in {500, 502, 503, 504}:
+        return (
+            f"The feedback model provider is temporarily unavailable (HTTP {status}). "
+            "Retry in a moment or switch LLM_MODEL."
+        )
+    if isinstance(exc, APITimeoutError):
+        return "The feedback model timed out. Retry, or use a faster model via LLM_MODEL."
+    if isinstance(exc, APIConnectionError):
+        return "Could not connect to the feedback model provider. Check the network and LLM_BASE_URL."
+    message = str(exc)
+    if len(message) > 240:
+        message = message[:240] + "..."
+    return f"Feedback model call failed ({type(exc).__name__}): {message}"
 
 
 class AgentUnavailable(RuntimeError):
@@ -263,18 +298,26 @@ def run_agent(
     ]
 
     started = time.time()
-    last_error: str | None = None
-    for attempt in range(2):
+    models = [settings.llm_model] + [m for m in settings.llm_fallback_models if m != settings.llm_model]
+    model_idx = 0
+    provider_retries = 0
+    parse_retries = 0
+    last_content = ""
+    extra_headers = {"HTTP-Referer": "http://localhost:3000", "X-Title": "SquatLens"}
+
+    while True:
+        model = models[model_idx % len(models)]
         try:
             response = client.chat.completions.create(
-                model=settings.llm_model,
+                model=model,
                 messages=messages,  # type: ignore[arg-type]
                 temperature=0.1,
-                max_tokens=3000,
+                max_tokens=settings.llm_max_tokens,
                 response_format={"type": "json_object"},
+                extra_headers=extra_headers,
             )
-            content = response.choices[0].message.content or ""
-            data = _extract_json(content)
+            last_content = response.choices[0].message.content or ""
+            data = _extract_json(last_content)
             parsed = AgentOutput.model_validate(data)
             usage = getattr(response, "usage", None)
             usage_dict = None
@@ -286,7 +329,9 @@ def run_agent(
                 }
             return {
                 "status": "completed",
-                "model": settings.llm_model,
+                "model": getattr(response, "model", None) or model,
+                "requested_model": settings.llm_model,
+                "provider": settings.llm_base_url,
                 "usage": usage_dict,
                 "latency_ms": int((time.time() - started) * 1000),
                 "overall_summary": parsed.overall_summary,
@@ -295,22 +340,32 @@ def run_agent(
                 "deterministic_text": [d.model_dump() for d in parsed.deterministic_text],
             }
         except (ValidationError, ValueError, json.JSONDecodeError) as exc:
-            last_error = f"Invalid agent response: {exc}"
-            if attempt == 0:
-                messages.append({"role": "assistant", "content": content if "content" in locals() else ""})
+            # The model replied but the content was not the expected JSON: give it one
+            # corrective turn, then give up rather than looping.
+            if parse_retries < 1:
+                parse_retries += 1
+                messages.append({"role": "assistant", "content": last_content})
                 messages.append({
                     "role": "user",
                     "content": (
                         f"Your response could not be parsed: {exc}. Return ONLY the valid JSON object "
-                        "with the required schema, no markdown, no extra text."
+                        "with the required schema (overall_summary, key_takeaway, agent_findings, "
+                        "deterministic_text), no markdown, no extra text."
                     ),
                 })
                 continue
-            raise AgentError(last_error) from exc
-        except Exception as exc:  # network / auth / quota errors
-            name = type(exc).__name__
-            message = str(exc)
-            if len(message) > 300:
-                message = message[:300] + "..."
-            raise AgentError(f"Feedback model call failed ({name}): {message}") from exc
-    raise AgentError(last_error or "Feedback model call failed")
+            raise AgentError(f"Invalid agent response after retry: {exc}") from exc
+        except Exception as exc:  # network / auth / quota / provider errors
+            status = getattr(exc, "status_code", None)
+            retryable = (
+                status in RETRYABLE_STATUS
+                or isinstance(exc, (APIConnectionError, APITimeoutError))
+            )
+            if retryable and provider_retries < settings.llm_max_retries:
+                delay = RETRY_BACKOFF_SECONDS[min(provider_retries, len(RETRY_BACKOFF_SECONDS) - 1)]
+                provider_retries += 1
+                if len(models) > 1:
+                    model_idx += 1
+                time.sleep(delay)
+                continue
+            raise AgentError(_friendly_error(exc)) from exc

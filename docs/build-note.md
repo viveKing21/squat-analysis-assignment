@@ -149,7 +149,9 @@ Observed results on the common sample:
 ## 5. Agent design
 
 - **Provider/model:** OpenAI-compatible client (`openai` Python SDK), default base URL
-  `https://openrouter.ai/api/v1`, default model `google/gemini-2.5-flash` (swap via `LLM_MODEL`).
+  `https://openrouter.ai/api/v1`, default model `nvidia/nemotron-3.5-super-vl:free` (free NVIDIA vision-language model on
+  OpenRouter; supports image/video input; optional `LLM_FALLBACK_MODELS` and up to 4 retries with
+  backoff for rate-limited/busy free providers). Swap to a paid model via `LLM_MODEL` if desired.
 - **Prompt:** `SKILL.md` + global rules + verdict definitions + implementation assumptions + the
   4 agent criteria with their `agent_guidance` (~18 KB system prompt). User message: video meta,
   quality, bar/midfoot summary, per-rep metrics and quality, deterministic findings (with IDs,
@@ -229,10 +231,16 @@ Observed results on the common sample:
 
 ## 10. Known limitations / unresolved
 
-1. **No live external LLM run in the evidence build.** The environment had no provider key. The
-   full agent path is unit-tested with a mock OpenAI-compatible server and the UI retry flow is
-   implemented, but real vision-model judgment quality on this footage is unverified until a key is
-   added (`OPENROUTER_API_KEY` in `.env` → restart engine → Retry AI feedback or re-run).
+1. **Live external LLM feedback was not captured.** The evidence runs were recorded before a key
+   was configured (no key in the build environment at that time). A local gitignored `.env` now
+   holds an OpenRouter key with `LLM_MODEL=nvidia/nemotron-3.5-super-vl:free` (the requested free
+   vision model, with up to 4 retries with backoff). Live attempts against that model returned
+   upstream `HTTP 503` (`content safety screening is temporarily unavailable`) for image requests
+   and the other free models were rate-limited upstream; a text-only probe consumed its token
+   budget in reasoning and returned no content. The full agent call/merge path is covered by a
+   mock OpenAI-compatible server and the UI retry flow, but real vision-model judgment quality on
+   this footage remains unverified until the free provider recovers (press **Retry AI feedback** or
+   re-run) or `LLM_MODEL` is switched to another vision model.
 2. **Docker Compose not executed in the build environment** (Docker daemon not running). The
    Compose/Dockerfiles are included and reasoned through; native launch, tests and E2E were run.
    Minor Dockerfile issues (e.g. alpine native-build packages) could surface on first build.
