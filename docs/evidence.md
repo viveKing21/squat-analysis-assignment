@@ -140,7 +140,8 @@ Both bottoms match the visually inspected contact sheet: the sample contains two
 | Web production build | `NEXT_PUBLIC_ENGINE_URL=http://localhost:8000 pnpm build` | passed (Next.js 16.5.3, routes `/` and `/skill` static) |
 | E2E smoke (Chrome) | `cd web && pnpm test:e2e` | **E2E OK · 12 findings · screenshots saved**; 0 console errors; common sample, skill page, blocked split-screen, mobile landing |
 | API failure paths | curl with fake `.mp4` and `.txt` | unsupported format → HTTP 415 with clear message; unreadable `.mp4` → job `failed` with `unreadable_video` message |
-| Live LLM run | — | **Not executed** (no key in environment); verified with mock server instead |
+| Live LLM run | — | **No successful call captured**: free model provider returned upstream 503 for image requests; agent retries/fallback verified with mock server and live 503 handling |
+| Docker Compose | `docker compose up -d --build` + browser check on `http://localhost:3100` | **passed** (engine healthy, web on 3100 host port, 12 findings, 0 console errors) after fixing `libEGL` libs and port 3000 conflict (see §5) |
 
 ## 4. Rule-change demonstration
 
@@ -161,11 +162,19 @@ Manual walkthrough for the review:
 
 ## 5. What remains unresolved / not verified
 
-- **Live external LLM feedback** on real keyframes (no key here). The UI clearly discloses this and
-  offers retry; adding a key is the remaining step for a full agent evidence run.
-- **Docker Compose launch** was not executed in this environment (daemon not running). Native
-  local launch (Python 3.12 venv + Next.js production server) was fully verified. Compose uses the
-  same engine/web code paths; first `docker compose up --build` may need minor package tweaks.
+- **Live external LLM feedback** on real keyframes: OpenRouter key is configured with
+  `nvidia/nemotron-3.5-super-vl:free`, but upstream returned HTTP 503 (`content safety screening is
+  temporarily unavailable`) for image requests during verification; the report discloses this and
+  offers retry. The agent request/merge path was verified with the local mock server. Retry when
+  the free provider recovers or switch `LLM_MODEL` to complete a live agent evidence run.
+- **Docker Compose:** first launch failed twice for environment reasons, both now fixed and
+  verified: (1) host port 3000 was already allocated by an unrelated container
+  (`heydoc-gateway-api-1`) → web host port is now configurable (`WEB_PORT`; local `.env` uses
+  3100, CORS allows 3000/3100); (2) MediaPipe in `python:3.12-slim` needed `libEGL.so.1` →
+  `engine/Dockerfile` now installs `libegl1 libgles2 libgl1 libglib2.0-0 libgomp1 libsm6 libxext6
+  libxrender1 libx11-6 libxcb1`. After rebuild, engine is healthy on :8000, web is up on
+  `http://localhost:3100`, and the Playwright common-sample flow through the Docker stack passed
+  (12 findings, 0 console errors).
 - **Accuracy on other videos** is unproven beyond the common sample and the blocked split-screen
   clip. Side-view bar tracking depends on a visible plate; occlusion, camera tilt, very shallow
   reps, and long clips are known risk areas documented in the build note.

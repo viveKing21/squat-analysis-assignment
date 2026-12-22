@@ -241,9 +241,13 @@ Observed results on the common sample:
    mock OpenAI-compatible server and the UI retry flow, but real vision-model judgment quality on
    this footage remains unverified until the free provider recovers (press **Retry AI feedback** or
    re-run) or `LLM_MODEL` is switched to another vision model.
-2. **Docker Compose not executed in the build environment** (Docker daemon not running). The
-   Compose/Dockerfiles are included and reasoned through; native launch, tests and E2E were run.
-   Minor Dockerfile issues (e.g. alpine native-build packages) could surface on first build.
+2. **Docker Compose was verified on 23 Dec 2026 (follow-up).** Initial `docker compose up` hit
+   host port 3000 already allocated by an unrelated container (`heydoc-gateway-api-1`), and the
+   first engine container lacked `libEGL.so.1` for MediaPipe in `python:3.12-slim`. Fixed by
+   making the web host port configurable (`WEB_PORT`, local `.env` uses 3100; CORS allows 3000 and
+   3100) and adding `libegl1 libgles2 libgl1 libglib2.0-0 libgomp1 libsm6 libxext6 libxrender1
+   libx11-6 libxcb1` to `engine/Dockerfile`. Rebuilt: engine healthy on :8000, web on :3100, and
+   the common-sample browser flow passed through the Docker stack (12 findings, 0 console errors).
 3. **Single assessable real video** verified (`common-sample`). The difficult split-screen clip
    verifies the blocked path only. Accuracy on other lifters, rack angles, lighting, clothing,
    close-ups, multiple sets or ≥60 s clips is not established.

@@ -75,17 +75,19 @@ Requires Docker Desktop (or another Compose-capable daemon).
 ```bash
 cp .env.example .env        # optional: add OPENROUTER_API_KEY for AI feedback
 docker compose up --build
-# open http://localhost:3000
+# open http://localhost:3000   (or http://localhost:3100 if you set WEB_PORT=3100 — see below)
 ```
 
-- `web` → http://localhost:3000 (UI)
-- `engine` → http://localhost:8000 (FastAPI docs at `/docs`, health at `/api/health`)
+- `web` → http://localhost:3000 (UI host port; override with `WEB_PORT=3100` in `.env` if 3000 is already in use — the local `.env` in this workspace uses `3100` because another project holds 3000)
+- `engine` → http://localhost:8000 (FastAPI docs at `/docs`, health at `/api/health`); its default CORS origins allow both 3000 and 3100
 - `skills/` is bind-mounted read-only into the engine, so editing
   `skills/squat/criteria.yaml` changes the very next analysis without a rebuild.
 
-> The Docker daemon was not running in the environment where this was built, so the Compose
-> path is provided but was **not executed there**. The native launch below is fully verified
-> (see `docs/evidence.md`). If Compose hits an issue, use Option B.
+> Docker Compose was verified on 23 Dec 2026: `docker compose up -d --build` builds both images,
+> reports the engine healthy, serves the UI on `WEB_PORT` (local `.env` uses **3100** because an
+> unrelated container already holds host port 3000), and the common-sample browser flow completes
+> through the containerised engine. If 3000 is free, either remove `WEB_PORT` from `.env` or set
+> `WEB_PORT=3000`; open `http://localhost:${WEB_PORT}`.
 
 ### Option B — Native local launch (verified)
 
