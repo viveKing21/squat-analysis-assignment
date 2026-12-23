@@ -121,8 +121,8 @@ Copy `.env.example` → `.env` at the repo root. The engine loads it automatical
 | Variable | Default | Used by | Notes |
 |---|---|---|---|
 | `OPENROUTER_API_KEY` | — | engine | Primary LLM key. Also accepts `LLM_API_KEY` or `OPENAI_API_KEY`. Without any key, deterministic findings still work; agent criteria are marked `cannot_assess` and a **Retry AI feedback** button appears in the report. |
-| `LLM_MODEL` | `nvidia/nemotron-3.5-super-vl:free` | engine | Free vision-language model on OpenRouter. Swap to any vision model ID (a small paid model is faster and less rate-limited). |
-| `LLM_FALLBACK_MODELS` | empty | engine | Optional comma-separated fallback model IDs tried when the provider is busy/rate-limited. |
+| `LLM_MODEL` | `particle-ai/particle-1:free` | engine | Free vision-language model on OpenRouter (NVIDIA Nemotron was tried first but its image endpoint returned upstream 503). Swap to any vision model ID if desired. |
+| `LLM_FALLBACK_MODELS` | `openrouter/free` | engine | Comma-separated fallback model IDs tried when the primary model is busy/rate-limited. |
 | `LLM_MAX_RETRIES` / `LLM_TIMEOUT_S` / `LLM_MAX_TOKENS` | `4` / `120` / `6000` | engine | Retry/backoff and output limits for the feedback agent. |
 | `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | engine | Any OpenAI-compatible endpoint (including local Ollama). |
 | `LLM_DISABLED` | `0` | engine | Set `1` to force deterministic-only mode. |
@@ -138,7 +138,7 @@ Copy `.env.example` → `.env` at the repo root. The engine loads it automatical
 ### Enabling the LLM feedback agent
 
 The deterministic checks (depth, bar path) and all explanations/cues work without any API key.
-The default model is **`nvidia/nemotron-3.5-super-vl:free`** on OpenRouter (free vision-language model; accepts text, images and video). The agent automatically retries with backoff (up to 4 times) when the free provider is busy or rate-limited. To enable the agent criteria (back angle, hip drive, gaze, bar placement), add a key:
+The default model is **`particle-ai/particle-1:free`** on OpenRouter (free vision-language model), with **`openrouter/free`** as a fallback; the agent retries with backoff up to 4 times when a free provider is busy. `nvidia/nemotron-3.5-super-vl:free` was tried first as requested, but NVIDIA's endpoint returned upstream HTTP 503 (`content safety screening is temporarily unavailable`) for image requests, and the Gemma free models were rate-limited upstream, so the working free model `particle-ai/particle-1:free` is now the default. To enable the agent criteria (back angle, hip drive, gaze, bar placement), add a key:
 
 ```bash
 echo 'OPENROUTER_API_KEY=sk-or-...' >> .env
@@ -146,16 +146,17 @@ echo 'OPENROUTER_API_KEY=sk-or-...' >> .env
 # "Retry AI feedback" on an existing result.
 ```
 
-A local `.env` has been prepared with an OpenRouter key and
-`LLM_MODEL=nvidia/nemotron-3.5-super-vl:free` (gitignored — never commit it). During the live
-attempt, OpenRouter/NVIDIA returned HTTP 503 (`content safety screening is temporarily
-unavailable`) for image requests and the other free models were rate-limited upstream; the agent
-retries 4 times with backoff and the report falls back to the explicit “AI visual feedback”
-banner + **Retry AI feedback** button. The recorded evidence run in `docs/evidence/` was made
-before the key was configured and shows the deterministic result plus the explicit “AI visual
-feedback isn’t enabled yet” state; the agent call/merge path was also verified with a local
-OpenAI-compatible mock server (see `docs/ai-use.md`). Retry when the free provider recovers, or
-set `LLM_MODEL` to another vision model.
+A local `.env` has been prepared with an OpenRouter key, `LLM_MODEL=particle-ai/particle-1:free`
+and `LLM_FALLBACK_MODELS=openrouter/free` (gitignored — never commit it). The live agent run
+through the Docker stack succeeded: 12 findings (2 meets, 4 does not meet, 6 cannot assess),
+agent latency 45.8 s, 11,410 tokens, $0 on the free tier. The deterministic depth/bar-path
+verdicts and measurements were unchanged by the agent; it respected occlusion (marked gaze and
+bar placement as `cannot_assess`) and explained the borderline back angle conservatively.
+A second live run returned `back_angle=meets_standard` (4 meets / 4 does not meet / 4 cannot
+assess) — free-model judgment at the document's approximate 45-degree cue is borderline, so
+expect minor run-to-run variation in that qualitative verdict. The earlier pre-key evidence run
+(`docs/evidence/common-sample-result.json`) is archived; `common-sample-live-result.json` and
+the current screenshots show the live run.
 
 ## How it works
 
@@ -245,10 +246,13 @@ UI shows its reference page, supplied-PDF page, section and quote.
 
 ## Known limitations (summary — full list in the build note)
 
-- One live external LLM run was not executed (no key in the build environment); the agent
-  path is covered by unit/mock tests and the UI retry flow. Add a key to see real agent findings.
-- Docker Compose was not executed in the build environment (daemon unavailable); native launch
-  was verified.
+- Free-model availability is variable: NVIDIA Nemotron's image endpoint returned upstream 503
+  and the Gemma free models were rate-limited during testing; `particle-ai/particle-1:free`
+  worked, with `openrouter/free` as fallback. Qualitative free-model judgments near the
+  document's approximate cues can vary slightly between runs (e.g. back angle 66° was
+  `meets_standard` in one run and `cannot_assess` in another).
+- Docker Compose was executed and verified on 23 Dec 2026 (engine healthy, web on host port
+  3100 via `WEB_PORT`, common-sample browser flow passed).
 - Only one assessable real video was verified end-to-end; accuracy on varied gym footage,
   camera angles and lighting is not established.
 - Bar position relies on a visible weight-plate face and a clean seed in the first frame; without

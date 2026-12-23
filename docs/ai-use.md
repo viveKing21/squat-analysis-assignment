@@ -2,7 +2,8 @@
 
 ## Summary
 
-The project was built with an **AI coding agent (OpenCode)** in a single session: scaffolding,
+The project was built with an **AI coding agent (OpenCode)** in a single session plus follow-up
+fixes: scaffolding,
 writing most code, tests and documentation, downloading/transcoding clips, and running
 verification. AI was also used at runtime as the embedded feedback agent (LLM + vision) and,
 offline, conceptually for turning the PDF text into structured criteria. The human-owned parts are
@@ -81,27 +82,41 @@ output that mattered for accuracy.
    LLM call, which the blocked-view screenshot confirms. (This is why blocking is evaluated before
    findings, not after.)
 
-## What was NOT verified with AI
+## Live LLM verification and remaining gaps
 
-- **No successful live external LLM call** was captured: the build environment initially had no
-  provider key, and the agent path was exercised with a local mock OpenAI-compatible server
-  returning a schema-valid response. A gitignored `.env` is now configured with an OpenRouter key
-  and `LLM_MODEL=nvidia/nemotron-3.5-super-vl:free`; live attempts hit upstream HTTP 503
-  (`content safety screening is temporarily unavailable`) for image requests, while other free
-  models were rate-limited upstream. The unavailable/failed/retry paths were implemented and
-  verified (friendly 503 message after 4 retries with backoff). Pressing **Retry AI feedback**
-  when the free provider recovers (or switching `LLM_MODEL`) is the remaining step to capture
-  real agent judgments and prose.
-- Docker Compose was not run here because the Docker daemon was unavailable; native local launch
-  is verified.
+- **Live external agent run — verified with `particle-ai/particle-1:free` (23 Dec 2026).** NVIDIA
+  Nemotron 3.5 Super VL was tried first as requested, but its image endpoint returned upstream
+  HTTP 503 (`content safety screening is temporarily unavailable`) and the Gemma free models were
+  rate-limited upstream. A direct image probe showed Particle-1 working, so it became the default
+  (with `openrouter/free` fallback, 4 retries with backoff, `LLM_TIMEOUT_S=120`,
+  `LLM_MAX_TOKENS=6000`). The live run through the Docker stack completed in 45.8 s agent latency
+  (59.5 s whole job), 8,472 prompt + 2,938 completion tokens, $0. Output inspected: 2 meets /
+  4 does not meet / 6 cannot assess; deterministic depth and bar-path verdicts/measurements stayed
+  identical while their prose/cues were rewritten from the supplied measurements; the agent
+  returned `hip_drive=meets_standard` for both reps and correctly marked gaze and bar placement
+  `cannot_assess` because the plate occludes the head and upper back. A second live run returned
+  `back_angle=meets_standard` (4 meets / 4 does not meet / 4 cannot assess), so the ~66° back
+  angle is a borderline qualitative call with minor run-to-run variation.
+- **Mock verification retained:** the local OpenAI-compatible mock server still covers the
+  schema/merge path deterministically, including invalid/missing agent findings becoming
+  `cannot_assess`.
+- **Docker Compose — verified after two real fixes:** host port 3000 was held by an unrelated
+  container (`heydoc-gateway-api-1`) → made the web host port configurable (`WEB_PORT=3100` in
+  local `.env`, CORS allows 3000/3100); the slim Python image lacked `libEGL.so.1` for MediaPipe
+  → added `libegl1 libgles2 libgl1 libglib2.0-0 libgomp1 libsm6 libxext6 libxrender1 libx11-6
+  libxcb1` to `engine/Dockerfile`. After rebuild: engine healthy on :8000, web on :3100, and the
+  Playwright E2E run against the Docker stack passed (12 findings, 0 console errors).
 
 ## Prompts / traces
 
-- No exhaustive transcript is included. The most useful trace is the mock agent request saved during
-  verification (not committed): 2 messages, 18,287-character system prompt containing `SKILL.md`,
-  global rules, verdicts, assumptions and the 4 agent criteria; user message with evidence JSON and
-  5 labelled keyframe images; `response_format: json_object`; merged output counts
-  `{meets: 4, does_not_meet: 4, cannot_assess: 4}`.
+- No exhaustive transcript is included. Two useful traces were inspected: (1) the live agent
+  request/response through the Docker stack — 2 messages, 18,287-character system prompt with
+  `SKILL.md`, global rules, verdicts, assumptions and the 4 agent criteria; evidence JSON + 5
+  labelled keyframe images; `response_format: json_object`; 8,472 prompt / 2,538–2,938 completion
+  tokens; 33–46 s latency; merged live output `{meets: 2, does_not_meet: 4, cannot_assess: 6}`
+  saved in `docs/evidence/common-sample-live-result.json`; (2) the earlier mock-server run that
+  independently verified schema validation and merge fallbacks. Full result JSON is in
+  `docs/evidence/`.
 - Rules and instructions live in `skills/squat/SKILL.md` and `skills/squat/criteria.yaml` — the
   inspectable version of what the runtime agent receives.
 

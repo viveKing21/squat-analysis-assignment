@@ -149,9 +149,14 @@ Observed results on the common sample:
 ## 5. Agent design
 
 - **Provider/model:** OpenAI-compatible client (`openai` Python SDK), default base URL
-  `https://openrouter.ai/api/v1`, default model `nvidia/nemotron-3.5-super-vl:free` (free NVIDIA vision-language model on
-  OpenRouter; supports image/video input; optional `LLM_FALLBACK_MODELS` and up to 4 retries with
-  backoff for rate-limited/busy free providers). Swap to a paid model via `LLM_MODEL` if desired.
+  `https://openrouter.ai/api/v1`, default model **`particle-ai/particle-1:free`** (free
+  vision-language model on OpenRouter; supports text + image input, JSON mode) with
+  `openrouter/free` as fallback and up to 4 retries with exponential backoff for
+  rate-limited/busy free providers (`LLM_TIMEOUT_S=120`, `LLM_MAX_TOKENS=6000`). NVIDIA
+  Nemotron 3.5 Super VL was tried first as requested, but its image endpoint returned upstream
+  HTTP 503 (`content safety screening is temporarily unavailable`) and the Gemma free models
+  were rate-limited upstream; Particle-1 accepted images and completed the full call. Swap to
+  any other model via `LLM_MODEL`.
 - **Prompt:** `SKILL.md` + global rules + verdict definitions + implementation assumptions + the
   4 agent criteria with their `agent_guidance` (~18 KB system prompt). User message: video meta,
   quality, bar/midfoot summary, per-rep metrics and quality, deterministic findings (with IDs,
@@ -171,12 +176,22 @@ Observed results on the common sample:
   - `not_assessable` criteria are never sent for scoring; blocking quality issues skip the LLM;
   - LLM unavailable/failed → deterministic findings are still returned, agent criteria are
     `cannot_assess`, and the UI offers **Retry AI feedback** (`POST /api/analyses/{id}/feedback`).
-- **Verification without a key:** a local OpenAI-compatible mock server returned a schema-valid
-  response (8 agent findings across 2 reps, deterministic text overrides, token usage). The
-  pipeline merged it correctly: counts 4 meets / 4 does not meet / 4 cannot assess, deterministic
-  verdicts unchanged, summaries replaced, fallback text applied only where no override existed.
-  Request inspection confirmed 2 messages, 18,287-char system prompt with skill/criteria/rules,
-  5 images and the full evidence JSON.
+- **Live run (23 Dec 2026, Docker stack):** `particle-ai/particle-1:free` completed the real
+  request in 45.8 s (whole job 59.5 s including pose/bar tracking) with 8,472 prompt tokens and
+  2,938 completion tokens, $0 on the free tier. Result: **2 meets / 4 does not meet / 6 cannot
+  assess**. Deterministic depth and bar-path verdicts/measurements were untouched; the agent
+  rewrote their explanations/cues using the supplied measurements; it returned
+  `hip_drive=meets_standard` for both reps from the keyframes and metrics; it correctly marked
+  gaze and bar placement `cannot_assess` because the plate occludes the head and upper back;
+  and it conservatively marked the ~66°/65° back angle `cannot_assess` (“more upright than the
+  ~45-degree cue but not clearly vertical”). A second live run gave `back_angle=meets_standard`
+  (4 meets / 4 does not meet / 4 cannot assess), showing minor run-to-run variation on that
+  qualitative borderline criterion while all deterministic verdicts stayed identical.
+- **Mock verification retained:** a local OpenAI-compatible mock server also verified the
+  schema/merge path deterministically (agent findings across 2 reps, text overrides, token
+  usage, missing/invalid findings → `cannot_assess`). Request inspection confirmed 2 messages,
+  an 18,287-character system prompt containing `SKILL.md`/rules/assumptions/agent criteria,
+  5 labelled keyframe images and the full evidence JSON.
 
 ## 6. Frontend decisions
 
@@ -208,7 +223,7 @@ Observed results on the common sample:
 |---|---|
 | Pose tracking (MediaPipe, CPU) | $0 marginal — self-hosted; ~5 s for the 7.9 s common sample, ~28 s for the 31.5 s split-screen clip on this Apple-silicon machine |
 | Bar tracking / metrics / deterministic assessment | $0 marginal (OpenCV/SciPy) |
-| LLM agent | 1 call per video; ~6–10k input tokens (text + 5–16 images) + ~0.5–1.5k output tokens. Roughly **<$0.01–0.03/video** on a Flash/Haiku-class vision model and **~$0.03–0.10/video** on a Sonnet/GPT-4o-class model, depending on provider pricing and rep count |
+| LLM agent | 1 call per video. **Measured live on the common sample:** 8,472 prompt tokens (skill + evidence + 5 keyframes) + 2,538–2,938 completion tokens; 33–46 s latency. **$0** on `particle-ai/particle-1:free`. If switched to a paid Flash/Haiku-class model roughly **<$0.01–0.03/video**; Sonnet/GPT-4o-class **~$0.03–0.10/video**, depending on pricing and rep count |
 | Hosting | Local $0; Compose on any Docker host; a 1 GB RAM VM/Fly/Render class instance is sufficient (~$5–10/month). Managed serverless not used because OpenCV+MediaPipe video workload suits a small container |
 | Build tools | AI coding-agent subscription + free/open-source libraries; no paid SaaS, vector DB or GPU |
 
@@ -231,16 +246,15 @@ Observed results on the common sample:
 
 ## 10. Known limitations / unresolved
 
-1. **Live external LLM feedback was not captured.** The evidence runs were recorded before a key
-   was configured (no key in the build environment at that time). A local gitignored `.env` now
-   holds an OpenRouter key with `LLM_MODEL=nvidia/nemotron-3.5-super-vl:free` (the requested free
-   vision model, with up to 4 retries with backoff). Live attempts against that model returned
-   upstream `HTTP 503` (`content safety screening is temporarily unavailable`) for image requests
-   and the other free models were rate-limited upstream; a text-only probe consumed its token
-   budget in reasoning and returned no content. The full agent call/merge path is covered by a
-   mock OpenAI-compatible server and the UI retry flow, but real vision-model judgment quality on
-   this footage remains unverified until the free provider recovers (press **Retry AI feedback** or
-   re-run) or `LLM_MODEL` is switched to another vision model.
+1. **Live LLM feedback is now verified, but only with one free model and one video.**
+   `particle-ai/particle-1:free` completed the live agent run (see §5). NVIDIA Nemotron 3.5
+   Super VL (the initially requested free model) returned upstream HTTP 503 on image requests
+   during testing and Gemma free models were rate-limited, so they are not verified live.
+   Free-model availability and latency vary (33–46 s agent time observed); qualitative
+   judgments at the document's approximate cues are slightly nondeterministic across runs
+   (`back_angle` at ~66° was `meets_standard` once and `cannot_assess` once). The pre-key run
+   is archived in `docs/evidence/common-sample-result.json`; the live run is
+   `docs/evidence/common-sample-live-result.json`.
 2. **Docker Compose was verified on 23 Dec 2026 (follow-up).** Initial `docker compose up` hit
    host port 3000 already allocated by an unrelated container (`heydoc-gateway-api-1`), and the
    first engine container lacked `libEGL.so.1` for MediaPipe in `python:3.12-slim`. Fixed by

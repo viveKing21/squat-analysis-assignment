@@ -424,6 +424,119 @@
         "Rep 8 \u00b7 bottom",
         "Rep 8 \u00b7 early ascent"
       ]
+    },
+    {
+      "file": "samples/common-sample.mp4",
+      "job_id": "28ad0b47365b",
+      "status": "completed",
+      "error": null,
+      "result_file": "common-sample-live-result.json",
+      "label": "live agent run (particle-ai/particle-1:free, Docker stack / E2E)",
+      "engine_elapsed_s": 59.5,
+      "criteria_sha": "37b32089e6aa",
+      "model": "particle-ai/particle-1:free",
+      "agent_latency_ms": 45798,
+      "agent_usage": {
+        "prompt_tokens": 8472,
+        "completion_tokens": 2938,
+        "total_tokens": 11410
+      },
+      "counts": {
+        "meets_standard": 2,
+        "does_not_meet_standard": 4,
+        "cannot_assess": 6
+      },
+      "feedback_status": "completed",
+      "summary": "Two repetitions were detected with good tracking coverage, and both showed the same pattern: the squat stopped slightly above the target depth and the bar travelled forward of the estimated midfoot. Hip drive out of the bottom looked reasonable in both reps, with the torso staying stable rather than the chest rising first. Torso angle was more upright than the document's ~45-degree cue but not clearly vertical, and gaze and bar placement on the back could not be judged because the plate and body blocked the view.",
+      "key_takeaway": "Sit back and descend until your hip crease is below the top of your knees, keeping the bar stacked over the middle of your foot.",
+      "findings": [
+        {
+          "id": "depth-rep1",
+          "verdict": "does_not_meet_standard",
+          "measurement_summary": "Depth margin -0.040 frame heights at the bottom (hip joint 4.0% of frame height above the estimated patella top; standard >= 0.00).",
+          "explanation": "Rep 1 stopped a little above the target depth: at the bottom the hip joint is estimated 4.0% of frame height above the top of the patella (margin -0.040, needs at least 0.00).",
+          "cue": "Descend until the hip crease is below the top of your knees, then drive back up; do not stop above parallel."
+        },
+        {
+          "id": "bar_path_midfoot-rep1",
+          "verdict": "does_not_meet_standard",
+          "measurement_summary": "Worst bar offset 0.454 foot lengths from the estimated midfoot during the rep (limit <= 0.10 (implementation tolerance, not a document threshold)). At the bottom the bar is 0.37 foot lengths forward of the midfoot.",
+          "explanation": "In rep 1 the bar drifted away from the estimated midfoot, reaching 0.45 foot lengths of horizontal offset (limit 0.10, an implementation tolerance rather than a document threshold); at the bottom it sat 0.37 foot lengths forward of the midfoot.",
+          "cue": "Keep the bar stacked over the middle of your foot for the whole rep; if it drifts forward or back, adjust your balance so the bar travels in a vertical line over the midfoot."
+        },
+        {
+          "id": "back_angle-rep1",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The measured torso angle at the bottom was about 66 degrees above horizontal, more upright than the document's 'about 45 degrees' cue but not clearly vertical, so the qualitative standard does not give a clear answer.",
+          "cue": "At the bottom your back should be inclined at about 45 degrees to the floor, not vertical: sit back and lean forward enough to keep the bar over the middle of the foot."
+        },
+        {
+          "id": "hip_drive-rep1",
+          "verdict": "meets_standard",
+          "measurement_summary": null,
+          "explanation": "From the bottom to early ascent the torso angle did not open toward vertical (it changed by about -4.7 degrees) while the hips rose, which is consistent with driving the hips up rather than lifting the chest first.",
+          "cue": "Drive your hips straight up out of the bottom - think of a chain hooked to your hips pulling straight up, rather than lifting your chest."
+        },
+        {
+          "id": "gaze_direction-rep1",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The head is largely hidden behind the weight plate at the bottom, so chin and eye direction cannot be seen clearly.",
+          "cue": "Look down at a spot on the floor about 4 to 5 feet in front of you and keep your chin down throughout the rep."
+        },
+        {
+          "id": "bar_placement_on_back-rep1",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The plate and the lifter's arms cover the upper back, so where the bar contacts the back relative to the shoulder blades is not visible.",
+          "cue": "Place the bar just below the spine of your shoulder blades, not high on your traps."
+        },
+        {
+          "id": "depth-rep2",
+          "verdict": "does_not_meet_standard",
+          "measurement_summary": "Depth margin -0.031 frame heights at the bottom (hip joint 3.1% of frame height above the estimated patella top; standard >= 0.00).",
+          "explanation": "Rep 2 also stopped slightly above the target depth: at the bottom the hip joint is estimated 3.1% of frame height above the top of the patella (margin -0.031, needs at least 0.00).",
+          "cue": "Descend until the hip crease is below the top of your knees, then drive back up; do not stop above parallel."
+        },
+        {
+          "id": "bar_path_midfoot-rep2",
+          "verdict": "does_not_meet_standard",
+          "measurement_summary": "Worst bar offset 0.427 foot lengths from the estimated midfoot during the rep (limit <= 0.10 (implementation tolerance, not a document threshold)). At the bottom the bar is 0.28 foot lengths forward of the midfoot.",
+          "explanation": "In rep 2 the bar again drifted from the estimated midfoot, reaching 0.43 foot lengths of horizontal offset (limit 0.10, an implementation tolerance rather than a document threshold); at the bottom it sat 0.28 foot lengths forward of the midfoot.",
+          "cue": "Keep the bar stacked over the middle of your foot for the whole rep; if it drifts forward or back, adjust your balance so the bar travels in a vertical line over the midfoot."
+        },
+        {
+          "id": "back_angle-rep2",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The measured torso angle at the bottom was about 65 degrees above horizontal, more upright than the document's 'about 45 degrees' cue but not clearly vertical, so the qualitative standard does not give a clear answer.",
+          "cue": "At the bottom your back should be inclined at about 45 degrees to the floor, not vertical: sit back and lean forward enough to keep the bar over the middle of the foot."
+        },
+        {
+          "id": "hip_drive-rep2",
+          "verdict": "meets_standard",
+          "measurement_summary": null,
+          "explanation": "The torso angle stayed essentially unchanged into early ascent (about -0.7 degrees) while the hips rose, so the chest did not lift first and hip drive was maintained.",
+          "cue": "Drive your hips straight up out of the bottom - think of a chain hooked to your hips pulling straight up, rather than lifting your chest."
+        },
+        {
+          "id": "gaze_direction-rep2",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The head is largely hidden behind the weight plate at the bottom, so chin and eye direction cannot be seen clearly.",
+          "cue": "Look down at a spot on the floor about 4 to 5 feet in front of you and keep your chin down throughout the rep."
+        },
+        {
+          "id": "bar_placement_on_back-rep2",
+          "verdict": "cannot_assess",
+          "measurement_summary": null,
+          "explanation": "The plate and the lifter's arms cover the upper back, so where the bar contacts the back relative to the shoulder blades is not visible.",
+          "cue": "Place the bar just below the spine of your shoulder blades, not high on your traps."
+        }
+      ],
+      "notes": "Live OpenRouter free model succeeded through the Docker stack. Deterministic verdicts/measurements unchanged; agent respected occlusion. A second live run gave back_angle=meets_standard (4 meets/4 does_not_meet/4 cannot_assess); back_angle at ~66 deg vs the document's approximate 45-degree cue is borderline for the free model."
     }
-  ]
+  ],
+  "live_run_at": "2026-12-23T06:22:44.609035+00:00"
 }

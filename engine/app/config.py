@@ -57,9 +57,9 @@ class Settings:
             or ""
         )
         self.llm_base_url = os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
-        # Default is the free NVIDIA Nemotron 3.5 Super VL vision-language model on OpenRouter.
-        # Swap to any other vision-capable model ID via LLM_MODEL.
-        self.llm_model = os.getenv("LLM_MODEL", "nvidia/nemotron-3.5-super-vl:free")
+        # Default is the free Particle-1 vision-language model on OpenRouter (with the free router
+        # as fallback). Swap to any other vision-capable model ID via LLM_MODEL.
+        self.llm_model = os.getenv("LLM_MODEL", "particle-ai/particle-1:free")
         self.llm_fallback_models = [
             m.strip() for m in os.getenv("LLM_FALLBACK_MODELS", "").split(",") if m.strip()
         ]

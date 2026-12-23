@@ -2,21 +2,21 @@
 
 All artifacts in this folder were produced by running the real engine + web app in this
 environment. Raw results: `docs/evidence/run-manifest.json`,
-`docs/evidence/common-sample-result.json`, `docs/evidence/difficult-split-screen-result.json`.
-Screenshots: `docs/evidence/01…08-*.png`.
+`docs/evidence/common-sample-live-result.json`,
+`docs/evidence/common-sample-result.json` (archived pre-key run),
+`docs/evidence/difficult-split-screen-result.json`. Screenshots: `docs/evidence/01…08-*.png`.
 
-> **LLM status in these runs:** the two recorded runs were made with no external LLM key
-> configured, so they show `feedback_status: "unavailable"` and agent criteria as `cannot_assess`
-> with the “AI visual feedback isn’t enabled yet” banner. Deterministic findings, overlays,
-> keyframes and explanations/cues are complete. The agent call/merge path was separately verified
-> with a local OpenAI-compatible mock server (reported below and in `docs/ai-use.md`).
->
-> A gitignored `.env` is now configured with an OpenRouter key and the requested free model
-> `nvidia/nemotron-3.5-super-vl:free` (retries up to 4 times with backoff). Live attempts during
-> the build returned upstream HTTP 503 (`content safety screening is temporarily unavailable`)
-> for image requests, and the other free OpenRouter models were rate-limited upstream. The report
-> therefore still falls back gracefully to **cannot assess** + **Retry AI feedback**. Retry when
-> the provider recovers or switch `LLM_MODEL` to another vision model.
+> **LLM status in these runs:** live agent feedback is now verified with
+> **`particle-ai/particle-1:free`** on OpenRouter (fallback `openrouter/free`, 4 retries with
+> backoff). The Docker-stack run completed with `feedback_status: "completed"` — 2 meets / 4 does
+> not meet / 6 cannot assess, 45.8 s agent latency, 11,410 tokens, $0 — and the current screenshots
+> show that live result. NVIDIA Nemotron 3.5 Super VL was tried first as requested but its image
+> endpoint returned upstream HTTP 503 (`content safety screening is temporarily unavailable`), and
+> the Gemma free models were rate-limited upstream; the app handled that gracefully with a
+> friendly banner + **Retry AI feedback**. The earlier pre-key deterministic-only run is archived
+> as `common-sample-result.json`. A second live run returned `back_angle=meets_standard`
+> (4 meets / 4 does not meet / 4 cannot assess); the ~66° back angle is a borderline qualitative
+> call for the free model.
 
 ## 1. Common sample (required)
 
@@ -79,28 +79,44 @@ Both bottoms match the visually inspected contact sheet: the sample contains two
 - Rep-level metrics: bottom back angle 66.5° / 65.2°; bottom knee angle 87.2° / 80.1°; bottom hip
   angle 101.8° / 93.7°; early-ascent back-angle change −4.7° / −0.7°; hip vertical rise in early
   ascent +0.0126 / +0.0303 frame heights.
-- Findings: 12 total across 2 reps — **0 meets, 4 do not meet, 8 cannot assess**.
-  - `depth-rep1`, `depth-rep2`: does not meet (document requirement, Ref p.2 Fig 2-1, PDF p.5)
-  - `bar_path_midfoot-rep1`, `bar_path_midfoot-rep2`: does not meet (Ref p.11 Fig 2-5, PDF p.14;
-    tolerance labelled implementation assumption)
-  - `back_angle`, `hip_drive`, `gaze_direction`, `bar_placement_on_back` × 2 reps: cannot assess
-    (LLM feedback not configured in this environment)
+- Findings, live agent run (`common-sample-live-result.json`): 12 total across 2 reps —
+  **2 meets, 4 do not meet, 6 cannot assess**.
+  - `depth-rep1`, `depth-rep2`: **does not meet** (document requirement, Ref p.2 Fig 2-1, PDF p.5)
+  - `bar_path_midfoot-rep1`, `bar_path_midfoot-rep2`: **does not meet** (Ref p.11 Fig 2-5, PDF
+    p.14; tolerance labelled implementation assumption)
+  - `hip_drive-rep1`, `hip_drive-rep2`: **meets standard** (agent: hips rise while torso angle
+    stays stable / −4.7° and −0.7°, so chest does not lift first)
+  - `back_angle-rep1`, `back_angle-rep2`: **cannot assess** (agent: measured ~66°/65° is more
+    upright than the document's approximate 45° cue but not clearly vertical; borderline)
+  - `gaze_direction-rep1/2`: **cannot assess** (head/chin hidden behind plate)
+  - `bar_placement_on_back-rep1/2`: **cannot assess** (plate/arms cover upper back)
+  - A second live run returned `back_angle=meets_standard`, total 4 / 4 / 4 — see run-to-run note.
+  - Archived pre-key run (`common-sample-result.json`): 0 meets / 4 does not meet / 8 cannot
+    assess, with the “AI visual feedback isn’t enabled yet” banner.
 - Not-assessable criteria listed separately (never scored): knee tracking, stance width/toe-out,
   grip/wrists/elbows, spine position, rack height/racking, breathing/bracing.
 - Source grounding: every finding carries reference page, supplied PDF page, section, figure and
   verbatim quote; collapsed source details were expanded in the UI during review.
 
-**Agent path verification (mock OpenAI-compatible server)**
+**Live agent verification (`particle-ai/particle-1:free` via Docker stack)**
 
-- Request inspected: 2 messages; system prompt 18,287 characters containing `SKILL.md`, global
-  rules, verdicts, assumptions and the 4 agent criteria; user message with evidence JSON and 5
-  labelled keyframe images; `response_format: json_object`.
-- Mock response had 8 agent findings (2 reps × 4 criteria: back_angle/hip_drive meets,
-  gaze/bar placement cannot assess) plus 2 deterministic text overrides.
-- Merged result: **4 meets, 4 does not meet, 4 cannot assess**; deterministic verdicts and
-  measurements unchanged; overridden explanations/cues applied only to targeted finding IDs;
-  summary/key takeaway replaced from agent output; usage recorded. The unavailable/failed banner
-  and **Retry AI feedback** button were verified in the UI (no key configured state).
+- Request: 2 messages; system prompt 18,287 characters containing `SKILL.md`, global rules,
+  verdicts, assumptions and the 4 agent criteria; user message with evidence JSON and 5 labelled
+  keyframe images; `response_format: json_object`; `max_tokens=6000`.
+- Response: `feedback_model=particle-ai/particle-1:free`, 8,472 prompt tokens, 2,938 completion
+  tokens, 45.8 s agent latency, 59.5 s whole job, cost $0. Merged result: 2 meets / 4 does not
+  meet / 6 cannot assess across 12 findings.
+- Quality inspection: deterministic depth/bar measurements and verdicts unchanged; deterministic
+  explanations/cues rewritten using the supplied numbers; agent respected occlusion (gaze and
+  bar placement cannot assess) and used the computed angles for hip drive/back angle; every agent
+  finding carries the skill's source page/quote and evidence frame within its rep range.
+- Run-to-run variance: a second live run on the same sample gave `back_angle=meets_standard`
+  (4 meets / 4 does not meet / 4 cannot assess, 33.3 s agent latency, 11,004 tokens). All
+  deterministic verdicts were identical across runs.
+- Failure paths: while NVIDIA Nemotron 3.5 Super VL returned upstream 503 on image requests, the
+  UI showed “AI visual feedback couldn’t be generated” with the friendly message after 4 retries
+  and a working **Retry AI feedback** button; the pre-key state showed “isn’t enabled yet”.
+- Mock-server verification (schema validation + merge fallbacks) was retained and still passes.
 
 **Screenshots**
 
@@ -140,8 +156,8 @@ Both bottoms match the visually inspected contact sheet: the sample contains two
 | Web production build | `NEXT_PUBLIC_ENGINE_URL=http://localhost:8000 pnpm build` | passed (Next.js 16.5.3, routes `/` and `/skill` static) |
 | E2E smoke (Chrome) | `cd web && pnpm test:e2e` | **E2E OK · 12 findings · screenshots saved**; 0 console errors; common sample, skill page, blocked split-screen, mobile landing |
 | API failure paths | curl with fake `.mp4` and `.txt` | unsupported format → HTTP 415 with clear message; unreadable `.mp4` → job `failed` with `unreadable_video` message |
-| Live LLM run | — | **No successful call captured**: free model provider returned upstream 503 for image requests; agent retries/fallback verified with mock server and live 503 handling |
-| Docker Compose | `docker compose up -d --build` + browser check on `http://localhost:3100` | **passed** (engine healthy, web on 3100 host port, 12 findings, 0 console errors) after fixing `libEGL` libs and port 3000 conflict (see §5) |
+| Live LLM run | OpenRouter `particle-ai/particle-1:free` via Docker stack | **completed** — 45.8 s agent latency, 11,410 tokens, $0; 2 meets / 4 does not meet / 6 cannot assess; deterministic verdicts unchanged; 0 console errors |
+| Docker Compose | `docker compose up -d --build` + `WEB_URL=http://localhost:3100 pnpm test:e2e` | **passed** (engine healthy, web on 3100 host port, 12 findings, 0 console errors) after fixing `libEGL` libs and port 3000 conflict (see §5) |
 
 ## 4. Rule-change demonstration
 
@@ -162,11 +178,14 @@ Manual walkthrough for the review:
 
 ## 5. What remains unresolved / not verified
 
-- **Live external LLM feedback** on real keyframes: OpenRouter key is configured with
-  `nvidia/nemotron-3.5-super-vl:free`, but upstream returned HTTP 503 (`content safety screening is
-  temporarily unavailable`) for image requests during verification; the report discloses this and
-  offers retry. The agent request/merge path was verified with the local mock server. Retry when
-  the free provider recovers or switch `LLM_MODEL` to complete a live agent evidence run.
+- **Free-model availability and qualitative variance:** live feedback is verified with
+  `particle-ai/particle-1:free` (fallback `openrouter/free`). NVIDIA Nemotron 3.5 Super VL
+  returned upstream HTTP 503 on image requests and Gemma free models were rate-limited during
+  testing, so they are not verified live. On the same sample, two Particle-1 runs differed only
+  on the borderline `back_angle` criterion (meets_standard vs cannot_assess); deterministic
+  depth/bar verdicts were identical. The document gives only an approximate ~45° cue, so the
+  agent's conservative/borderline handling is expected; switching `LLM_MODEL` to a paid model
+  would likely make this more consistent.
 - **Docker Compose:** first launch failed twice for environment reasons, both now fixed and
   verified: (1) host port 3000 was already allocated by an unrelated container
   (`heydoc-gateway-api-1`) → web host port is now configurable (`WEB_PORT`; local `.env` uses
