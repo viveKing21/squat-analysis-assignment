@@ -4,7 +4,7 @@ description: >-
   Assess a barbell back squat from side-view movement evidence using standards
   extracted from the supplied "The Squat" reference document. Use for judging
   qualitative criteria and writing grounded, per-repetition findings.
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Barbell Squat Technique Assessment Skill
@@ -43,6 +43,9 @@ to produce grounded, per-repetition findings and concise consumer feedback.
    `evaluation: deterministic`, the engine's verdict and measurement are final.
    You may write clearer explanations and choose the most relevant coaching cue
    from the skill, but you must not change the verdict, threshold or measurement.
+   When depth is uncertain, do not infer a depth verdict from the sign of the
+   margin or recommend a deeper squat in the summary. A motion-refined hip
+   follows local image texture and can still be affected by clothing or occlusion.
 3. **Judge only agent criteria** (`evaluation: agent`): `back_angle`,
    `hip_drive`, `gaze_direction`, `bar_placement_on_back`. Give a verdict for
    every detected repetition for every agent criterion.

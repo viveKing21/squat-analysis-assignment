@@ -64,6 +64,9 @@ export interface Finding {
 
 export interface RepQuality {
   pose_valid_at_bottom: boolean;
+  depth_margin_raw_hip?: number | null;
+  shank_frame_fraction?: number | null;
+  hip_motion_refined?: boolean;
   hip_visibility_bottom: number;
   knee_visibility_bottom: number;
   ankle_visibility_bottom: number;
@@ -95,6 +98,7 @@ export interface LandmarkFrame {
   frame_index: number;
   time_s: number;
   pose_count: number;
+  hip_motion_refined?: boolean;
   valid: boolean;
   points: [number, number, number][] | null;
 }

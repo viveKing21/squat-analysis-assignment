@@ -206,6 +206,24 @@ def evaluate_deterministic(
             if ok and value is None:
                 ok, reason = False, "The measurement could not be computed for this repetition."
 
+            if ok and metric == "depth_margin":
+                quality = rep.get("quality") or {}
+                raw = quality.get("depth_margin_raw_hip")
+                scale = quality.get("shank_frame_fraction")
+                fraction = float(assumptions_by_id.get("depth_uncertainty", {}).get("value", 0))
+                if raw is not None and cmp_func(raw, threshold) != cmp_func(value, threshold):
+                    ok = False
+                    reason = (
+                        "The original and stabilized hip positions fall on opposite sides of the "
+                        "depth threshold. This view cannot reliably establish depth."
+                    )
+                elif scale and fraction > 0 and abs(value - threshold) <= fraction * scale:
+                    ok = False
+                    reason = (
+                        "The estimated hip and knee heights are too close to call. The margin is "
+                        f"within the tracking allowance ({fraction:.0%} of the knee-to-ankle length)."
+                    )
+
             if not ok:
                 verdict = "cannot_assess"
                 met = None
@@ -244,9 +262,9 @@ def evaluate_deterministic(
                 "measurement": measurement_obj,
                 "measurement_summary": _format_measurement_summary(
                     criterion["id"], metric, value, op, threshold, units, provenance, rep
-                ) if verdict != "cannot_assess" or value is not None else None,
+                ) if ok else None,
                 "explanation": _explanation(criterion, verdict, rep, value, measurement_obj, reason),
-                "cue": pick_cue(criterion),
+                "cue": pick_cue(criterion) if ok else None,
                 "uncertainty": _join_notes(uncertainty_parts),
                 "provenance": provenance,
                 "assumption_ids": assumption_ids,

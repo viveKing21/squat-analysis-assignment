@@ -91,7 +91,8 @@ function LegendCard({ result }: { result: AnalysisResult }) {
       <div className="flex flex-wrap gap-x-4 gap-y-1.5">
         <span>
           <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-lime align-middle" />
-          <strong className="font-semibold text-ink">Skeleton:</strong> pose landmarks from MediaPipe ({result.quality.pose_model} model)
+          <strong className="font-semibold text-ink">Skeleton:</strong> smoothed MediaPipe landmarks ({result.quality.pose_model} model)
+          {result.landmarks.some((frame) => frame.hip_motion_refined) ? " with hip motion tracking" : ""}
         </span>
         <span>
           <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-[#7dd3fc] align-middle" />
@@ -104,7 +105,7 @@ function LegendCard({ result }: { result: AnalysisResult }) {
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2">
         <span>
-          <strong className="font-semibold text-ink">Depth guide:</strong> red = hip joint, blue = estimated top of patella
+          <strong className="font-semibold text-ink">Depth guide:</strong> red = estimated hip, blue = estimated top of patella
         </span>
         <Link href="/skill" className="inline-flex items-center gap-1 font-semibold text-accent hover:text-accent-strong">
           Standards, sources &amp; assumptions

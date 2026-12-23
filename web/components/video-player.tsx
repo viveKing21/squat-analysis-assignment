@@ -307,13 +307,13 @@ function drawOverlay(
           border: "rgba(216,243,107,0.35)",
         });
       }
-      if (hip && angles.hip !== null) {
+      if (shoulder && hip && knee && angles.hip !== null) {
         const dir = facing > 0 ? -96 : 12;
         drawChip(ctx, `hip ${angles.hip.toFixed(0)}°`, hip[0] + dir, hip[1] + 6, W, H, {
           border: "rgba(216,243,107,0.35)",
         });
       }
-      if (knee && angles.knee !== null) {
+      if (hip && knee && byName.ankle && angles.knee !== null) {
         const dir = facing > 0 ? 12 : -104;
         drawChip(ctx, `knee ${angles.knee.toFixed(0)}°`, knee[0] + dir, knee[1] + 34, W, H, {
           border: "rgba(216,243,107,0.35)",
@@ -325,8 +325,6 @@ function drawOverlay(
       const kneeTop = patellaTopY(pts, side, vw, vh, patellaOffset);
       const hip = byName.hip;
       const knee = byName.knee;
-      const yStart = oy + 4;
-      const yEnd = oy + dh - 4;
       ctx.save();
       ctx.lineWidth = 1.5;
       ctx.setLineDash([7, 5]);
@@ -351,15 +349,13 @@ function drawOverlay(
         ctx.moveTo(ox + 4, hip[1]);
         ctx.lineTo(ox + dw - 4, hip[1]);
         ctx.stroke();
-        drawChip(ctx, "hip joint", ox + dw - 84, hip[1] - 27, W, H, {
+        drawChip(ctx, "hip (est.)", ox + dw - 84, hip[1] - 27, W, H, {
           bg: "rgba(89, 24, 20, 0.82)",
           fg: "#ffe4e0",
           border: "rgba(255,154,143,0.45)",
         });
       }
       ctx.restore();
-      void yStart;
-      void yEnd;
     }
   }
 }

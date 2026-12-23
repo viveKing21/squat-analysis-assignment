@@ -1,6 +1,15 @@
 # How AI was used
 
-## Summary
+## Hip tracking follow-up
+
+After the user flagged hip drift during descent, Codex compared raw detections
+against the video, tested alternate crops, mirroring and optical flow, and added
+motion refinement, consistent player coordinates, depth uncertainty checks and
+regression tests. The [comparison](evidence/hip-tracking.png) uses the original
+video frames and measured points. No external feedback model was used in this
+follow-up. The earlier verification below missed the hip drift.
+
+## Original build summary
 
 The project was built with an **AI coding agent (OpenCode)** in a single session plus follow-up
 fixes: scaffolding,

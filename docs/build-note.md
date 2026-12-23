@@ -1,5 +1,37 @@
 # Build note — SquatLens
 
+## Hip tracking update (skill 1.1)
+
+The original frame-by-frame detector sometimes places the hip close to the elbow
+during descent even with visibility near 1.0. The player also used raw detections
+while the engine smoothed coordinates and then smoothed the derived angles again.
+
+- `hip_tracking.py` anchors each side on a visible, nearly straight standing leg.
+  Pyramidal Lucas–Kanade optical flow follows a 3 × 3 grid around the hip. At least
+  five points must agree on motion and track back to their previous positions.
+  The tracker uses the previous sampled image only, limits its long edge to 720
+  pixels, expires after six seconds and resets on missing or multiple people.
+- The motion estimate gets more weight when it restores a shortened projected
+  thigh toward the standing length. The tracker never enforces a fixed bone
+  length or applies a constant vertical shift. Textureless clothing, perspective,
+  unusual stance and failed standing anchors can still degrade the estimate.
+- When the ankle is normally stationary, a simultaneous ankle jump and shank
+  shortening invalidate the sample. The player interpolates between observations
+  at most 0.3 seconds apart. Invalid samples cannot produce a depth verdict.
+  The engine smooths the selected coordinates once with a five-sample quadratic
+  Savitzky–Golay filter and exports them for the skeleton and angle overlays.
+- The skill's depth standard is unchanged. The engine withholds a verdict when
+  the original and stabilized hip disagree about the outcome or when the margin
+  lies within 8% of the knee-to-ankle length of the threshold. This allowance is
+  a configurable engineering heuristic without clinical calibration.
+- The updated [visual review and API results](evidence.md) supersede the earlier
+  depth and angle claims below. The historical provider and Docker runs predate
+  the update. The current verification used the in-process API with LLM calls
+  disabled, Node overlay tests and a Webpack build using local Geist font files.
+  Local server binding and Docker access were unavailable during this review.
+
+## Original implementation and verification
+
 ## 1. What shipped
 
 SquatLens is a monorepo with a **Python FastAPI analysis engine** (all CV/ML processing and

@@ -17,6 +17,7 @@ from ..skill import evaluator
 from ..skill.loader import load_skill
 from .agent import AgentError, AgentUnavailable, run_agent
 from .bar import BarTracker, proxy_bar_path
+from .hip_tracking import HipTracker
 from .metrics import (
     CORE_VISIBILITY_INDICES,
     SIDE_INDICES,
@@ -220,6 +221,7 @@ def _sample_frames_and_track(
     video_path: Path,
     probe: dict[str, Any],
     sample_fps: float,
+    min_visibility: float,
     progress_cb: ProgressCallback,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any] | None], bool]:
     fps = float(probe["fps"])
@@ -237,6 +239,7 @@ def _sample_frames_and_track(
         raise PipelineError("unreadable_video", "OpenCV could not open this video file.")
     extractor = PoseExtractor()
     tracker = BarTracker(width, height)
+    hips = HipTracker(min_visibility)
     plate_seeded = False
     raw_plate: list[dict[str, Any] | None] = [None] * len(targets)
     frames: list[dict[str, Any]] = []
@@ -270,6 +273,7 @@ def _sample_frames_and_track(
                     "time_s": round(fi / fps, 4),
                     "pose_count": int(distinct_n),
                     "landmarks": primary,
+                    "hip_estimates": hips.update(frame, primary if distinct_n == 1 else None, fi / fps),
                     "visibility_core": round(mean_visibility(primary, CORE_VISIBILITY_INDICES), 3) if primary else None,
                 })
                 if distinct_n >= 1 and center is not None:
@@ -414,13 +418,36 @@ def _compute_series(
 ) -> tuple[dict[str, np.ndarray], np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     n = len(frames)
     series = build_side_series(frames, side, width, height)
-    clean = {key: _fill_smooth(val, 7) for key, val in series.items()}
+    for i, frame in enumerate(frames):
+        estimate = frame.get("hip_estimates", {}).get(side)
+        if estimate is not None:
+            series["hip_x"][i], series["hip_y"][i] = estimate[0] * width, estimate[1] * height
+
+    # A stationary foot is a useful check for occasional whole-leg jumps.
+    # Reject only when both the ankle position and lower-leg length disagree.
+    ankle = np.column_stack((series["ankle_x"], series["ankle_y"]))
+    knee_xy = np.column_stack((series["knee_x"], series["knee_y"]))
+    shank = np.linalg.norm(ankle - knee_xy, axis=1)
+    if np.isfinite(shank).sum() >= 5:
+        length = np.nanmedian(shank)
+        drift = np.linalg.norm(ankle - np.nanmedian(ankle, axis=0), axis=1)
+        if np.nanmedian(drift) < 0.08 * length:
+            rejected = (drift > 0.18 * length) & (shank < 0.9 * length)
+            for i in np.flatnonzero(rejected):
+                frames[i]["pose_rejected"] = True
+            for values in series.values():
+                values[rejected] = np.nan
+
+    # Smooth coordinates once. Angles, depth and the player all use these points.
+    clean = {key: _fill_smooth(val, 5) for key, val in series.items()}
 
     depth = np.full(n, np.nan)
     back = np.full(n, np.nan)
     knee = np.full(n, np.nan)
     hip = np.full(n, np.nan)
     for i in range(n):
+        if not frames[i].get("landmarks") or frames[i].get("pose_rejected"):
+            continue
         hip_p = np.array([clean["hip_x"][i], clean["hip_y"][i]])
         knee_p = np.array([clean["knee_x"][i], clean["knee_y"][i]])
         ankle_p = np.array([clean["ankle_x"][i], clean["ankle_y"][i]])
@@ -432,10 +459,6 @@ def _compute_series(
         knee[i] = knee_angle_deg(hip_p, knee_p, ankle_p)
         hip[i] = hip_angle_deg(shoulder_p, hip_p, knee_p)
 
-    depth = smooth_series(depth, 7, 2) if np.isfinite(depth).any() else depth
-    back = smooth_series(back, 7, 2) if np.isfinite(back).any() else back
-    knee = smooth_series(knee, 7, 2) if np.isfinite(knee).any() else knee
-    hip = smooth_series(hip, 7, 2) if np.isfinite(hip).any() else hip
     return clean, depth, back, knee, hip
 
 
@@ -479,7 +502,17 @@ def _build_reps(
         if early < b:
             early = b
 
-        pose_valid_bottom = frames[b].get("landmarks") is not None
+        pose_valid_bottom = frames[b].get("landmarks") is not None and not frames[b].get("pose_rejected")
+        raw_depth = None
+        shank_fraction = None
+        if pose_valid_bottom:
+            points = frames[b]["landmarks"]
+            raw_hip_y = points[mapping["hip"]]["y"] * height
+            knee = np.array([clean["knee_x"][b], clean["knee_y"][b]])
+            ankle = np.array([clean["ankle_x"][b], clean["ankle_y"][b]])
+            shank_fraction = np.linalg.norm(ankle - knee) / height
+            # Keep the same knee reference to isolate the effect of hip placement.
+            raw_depth = depth_arr[b] + (raw_hip_y - clean["hip_y"][b]) / height
         foot_vals: list[float] = []
         for k in range(s, e + 1):
             landmarks = frames[k].get("landmarks")
@@ -514,7 +547,7 @@ def _build_reps(
                 }
 
         metrics: dict[str, Any] = {
-            "depth_margin": _r(depth_arr[b]) if np.isfinite(depth_arr[b]) else None,
+            "depth_margin": _r(depth_arr[b]) if pose_valid_bottom else None,
             "bottom_back_angle_deg": _r(back_arr[b]) if np.isfinite(back_arr[b]) else None,
             "bottom_knee_angle_deg": _r(knee_arr[b]) if np.isfinite(knee_arr[b]) else None,
             "bottom_hip_angle_deg": _r(hip_arr[b]) if np.isfinite(hip_arr[b]) else None,
@@ -526,7 +559,7 @@ def _build_reps(
             ),
             "hip_vertical_rise_early_ascent": (
                 _r((clean["hip_y"][b] - clean["hip_y"][early]) / height)
-                if np.isfinite(clean["hip_y"][b]) and np.isfinite(clean["hip_y"][early]) else None
+                if np.isfinite(hip_arr[b]) and np.isfinite(hip_arr[early]) else None
             ),
         }
         metrics.update(bar_extra_metrics)
@@ -548,6 +581,9 @@ def _build_reps(
             "metrics": metrics,
             "quality": {
                 "pose_valid_at_bottom": bool(pose_valid_bottom),
+                "depth_margin_raw_hip": _r(raw_depth),
+                "shank_frame_fraction": _r(shank_fraction),
+                "hip_motion_refined": pose_valid_bottom and side in frames[b].get("hip_estimates", {}),
                 "hip_visibility_bottom": round(raw_vis(b, "hip"), 3),
                 "knee_visibility_bottom": round(raw_vis(b, "knee"), 3),
                 "ankle_visibility_bottom": round(raw_vis(b, "ankle"), 3),
@@ -686,7 +722,7 @@ def _run_feedback(
         }
         for finding in det:
             override = overrides.get(finding["id"])
-            if not override:
+            if not override or finding["verdict"] == "cannot_assess":
                 continue
             new_explanation = override.get("explanation")
             new_cue = override.get("cue")
@@ -792,7 +828,7 @@ def run_analysis(
     # 3. Pose + bar tracking over sampled frames ---------------------------
     progress_cb("tracking_pose", 0.05)
     frames, raw_plate, plate_seeded = _sample_frames_and_track(
-        video_path, probe, sample_fps, progress_cb
+        video_path, probe, sample_fps, min_vis, progress_cb
     )
     n = len(frames)
     times = [float(f["time_s"]) for f in frames]
@@ -824,7 +860,7 @@ def run_analysis(
     )
 
     # 5. Quality / blocking issues ----------------------------------------
-    valid_count = sum(1 for f in frames if f.get("landmarks"))
+    valid_count = sum(1 for f in frames if f.get("landmarks") and not f.get("pose_rejected"))
     coverage = valid_count / max(1, n)
     multi_count = sum(1 for f in frames if int(f.get("pose_count") or 0) > 1)
     multi_fraction = multi_count / max(1, n)
@@ -898,13 +934,17 @@ def run_analysis(
     }
 
     landmarks_public = []
-    for f in frames:
-        landmarks = f.get("landmarks")
+    for i, f in enumerate(frames):
+        landmarks = None if f.get("pose_rejected") else f.get("landmarks")
         if landmarks:
             pts = [
                 [round(float(lm["x"]), 5), round(float(lm["y"]), 5), round(float(lm.get("visibility") or 0.0), 3)]
                 for lm in landmarks
             ]
+            for name, joint in SIDE_INDICES[side].items():
+                if f"{name}_x" in clean:
+                    pts[joint][0] = round(float(clean[f"{name}_x"][i]) / width, 5)
+                    pts[joint][1] = round(float(clean[f"{name}_y"][i]) / height, 5)
         else:
             pts = None
         landmarks_public.append({
@@ -912,6 +952,7 @@ def run_analysis(
             "time_s": float(f["time_s"]),
             "pose_count": int(f.get("pose_count") or 0),
             "valid": landmarks is not None,
+            "hip_motion_refined": landmarks is not None and side in f["hip_estimates"],
             "points": pts,
         })
 

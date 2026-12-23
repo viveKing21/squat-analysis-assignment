@@ -196,3 +196,24 @@ def test_unassessable_criteria_are_listed_not_scored():
         assert item["reason"]
         assert item["source"]["reference_page"]
     assert "knee_tracking" not in {f["criterion_id"] for f in evaluator.evaluate_deterministic(skill, [_rep()], _bar(), _midfoot())}
+
+
+def test_depth_uncertainty_is_scale_aware_and_respects_the_skill_threshold():
+    skill = load_skill()
+    rep = _rep(depth_margin=0.004)
+    rep["quality"].update(shank_frame_fraction=0.12, depth_margin_raw_hip=0.006)
+
+    def evaluate():
+        return _by_id(evaluator.evaluate_deterministic(skill, [rep], _bar(), _midfoot()), "depth")
+
+    near = evaluate()
+    assert near["verdict"] == "cannot_assess"
+    assert near["measurement"]["met"] is None
+    assert near["cue"] is None
+    assert "too close" in near["explanation"]
+    rep["metrics"]["depth_margin"] = 0.03
+    assert evaluate()["verdict"] == "meets_standard"
+    rep["quality"]["depth_margin_raw_hip"] = -0.03
+    assert evaluate()["verdict"] == "cannot_assess"
+    skill["criteria_by_id"]["depth"]["measurement"]["threshold"] = 0.05
+    assert evaluate()["verdict"] == "does_not_meet_standard"

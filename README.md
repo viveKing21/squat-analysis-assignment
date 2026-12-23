@@ -10,7 +10,13 @@ The document is distilled into an inspectable agent skill (`skills/squat/SKILL.m
 LLM feedback agent. When a video (or a single criterion) cannot be assessed reliably, the app
 says **cannot assess** instead of inventing a verdict.
 
-![SquatLens workspace on the common sample](docs/evidence/03-workspace-common-top.png)
+![Original and refined hip positions on the common sample](docs/evidence/hip-tracking.png)
+
+The orange ring shows the original MediaPipe hip. The green dot shows the estimate
+used by the player and the report. The original point drifts toward the elbow at the
+bottom of both reps. The motion check keeps the marker on the shorts, but the exact
+hip crease remains uncertain. Both depth findings now say **Cannot assess**.
+[See the tracking review](docs/evidence.md) for measurements and limitations.
 
 ## What it does
 
@@ -148,7 +154,7 @@ echo 'OPENROUTER_API_KEY=sk-or-...' >> .env
 
 A local `.env` has been prepared with an OpenRouter key, `LLM_MODEL=particle-ai/particle-1:free`
 and `LLM_FALLBACK_MODELS=openrouter/free` (gitignored — never commit it). The live agent run
-through the Docker stack succeeded: 12 findings (2 meets, 4 does not meet, 6 cannot assess),
+through the Docker stack before the hip tracking update succeeded: 12 findings (2 meets, 4 does not meet, 6 cannot assess),
 agent latency 45.8 s, 11,410 tokens, $0 on the free tier. The deterministic depth/bar-path
 verdicts and measurements were unchanged by the agent; it respected occlusion (marked gaze and
 bar placement as `cannot_assess`) and explained the borderline back angle conservatively.
@@ -200,11 +206,12 @@ Key properties:
 
 ## Changing a rule (live demo)
 
-`skills/squat/criteria.yaml` holds the rules. For example, in `depth.measurement` change
-`threshold: 0.0` to `threshold: -0.05`. No code changes or restart are needed: upload the
-common sample again and the depth findings on both reps flip from **Does not meet** to
-**Meets standard** (the measured margins are −0.040 and −0.031 frame heights). Changing a
-threshold provenance, operator, evaluation mode, cue, source page or quote works the same way.
+`skills/squat/criteria.yaml` holds the rules. For a temporary demo, change the
+`bar_path_midfoot` measurement threshold from `0.10` to `0.50` and run the common sample
+again. The measured offsets of 0.454 and 0.427 foot lengths now fall within the demo
+limit. Restore the original value after the demo. The engine reloads the rules on
+each analysis. The depth quality checks can withhold a verdict even when a computed
+margin is available.
 This behaviour is covered by `engine/tests/test_evaluator.py::test_changing_rule_in_skill_changes_verdict_without_code_change`.
 
 Changing a rule that affects the agent (e.g. `agent_guidance` or `global_rules`) updates the
@@ -213,12 +220,14 @@ layer.
 
 ## Verification
 
+The overlay tests use Node 24’s built-in TypeScript support.
+
 ```bash
-# Engine: 28 unit + API tests
+# Engine tests, including the bundled sample
 cd engine && .venv/bin/python -m pytest
 
 # Web: typecheck, lint, production build
-cd web && pnpm typecheck && pnpm lint && pnpm build
+cd web && pnpm typecheck && pnpm lint && pnpm test:overlay && pnpm build
 
 # End-to-end smoke test (engine + web running; uses installed Google Chrome)
 cd web && pnpm test:e2e

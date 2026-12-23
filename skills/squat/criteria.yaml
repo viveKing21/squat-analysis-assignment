@@ -10,7 +10,7 @@
 skill:
   id: squat
   name: "Barbell Squat Technique Assessment"
-  version: "1.0.0"
+  version: "1.1.0"
   source_title: "The Squat (reference document appended to the hiring assignment)"
   source_file: "AI_Engineer_Hiring_Assignment.pdf"
   reference_pages: "1-35 (supplied PDF pages 4-38; pdf_page = reference_page + 3)"
@@ -53,6 +53,17 @@ global_rules:
   - "Coaching cues must be grounded in the document's language (coaching_cues / quotes). Keep them short and actionable."
 
 assumptions:
+  - id: depth_uncertainty
+    value: 0.08
+    unit: "fraction of shank length"
+    applies_to: [depth]
+    rationale: >-
+      The hip marker can drift toward the torso during descent. We cross-check
+      it against local image motion from standing. Withhold the verdict if the
+      raw and refined hips give different outcomes or the refined margin is
+      within 8% of the knee-to-ankle length of the threshold. This is an
+      engineering estimate of tracking uncertainty, not a squat standard.
+    disclosed_to_user: true
   - id: patella_top_offset
     value: 0.06
     unit: "fraction of shank length"
@@ -150,7 +161,7 @@ criteria:
       threshold: 0.0
       units: "fraction of frame height (hip joint minus estimated top of patella; positive = hip below patella top)"
       threshold_provenance: document
-      assumption_ids: [patella_top_offset, camera_assumption]
+      assumption_ids: [patella_top_offset, depth_uncertainty, camera_assumption]
       required_landmarks: [hip, knee, ankle]
       aggregation: at_bottom
     evidence: [bottom_keyframe, skeleton_overlay, horizontal_depth_line]

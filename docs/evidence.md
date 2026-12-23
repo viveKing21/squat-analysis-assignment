@@ -1,5 +1,41 @@
 # Evidence & verification
 
+## Hip tracking review
+
+![Hip estimates at standing, during descent and at both bottoms](evidence/hip-tracking.png)
+
+The orange circles show the original hip detections from the archived sample JSON.
+The green markers and lines use the current player coordinates on the same source
+frames. Coordinates below use the original 406 × 720 image with the origin at top left.
+
+| Frame | Phase | Original hip (x, y) | Updated hip (x, y) |
+|---|---|---|---|
+| 5 | Standing | (265, 470) | (263, 470) |
+| 50 | Descent | (268, 549) | (283, 560) |
+| 62 | First bottom | (255, 561) | (286, 587) |
+| 188 | Second bottom | (248, 561) | (286, 591) |
+
+Both reps still bottom out at frames 62 and 188. The first depth margin is −0.0028
+of frame height, about 2 pixels above the estimated patella top. The second is
++0.0104, about 7 pixels below it. The first falls within the tracking allowance
+and the second changes sign when the original hip is used. Both are **Cannot assess**.
+The visible shorts provide evidence of movement but no anatomical ground truth.
+
+The local API run with external feedback disabled returned 12 findings, including
+two bar-path failures, two uncertain depths and eight unavailable agent judgments.
+It retained 89 of 95 pose samples. Five spurious leg jumps and one missed detection
+were excluded. The player flags short interpolations. A horizontally mirrored copy
+selected the other side and yielded the same two bottom frames and depth verdicts.
+The split-screen example still triggered the multiple-person block with no scores.
+
+[Current sample result](evidence/common-sample-motion-result.json) ·
+[Tracking method](build-note.md)
+
+## Archived verification before hip refinement
+
+The following screenshots, live-provider results and measurements document the
+earlier implementation. Its depth verdicts and angles have been superseded.
+
 All artifacts in this folder were produced by running the real engine + web app in this
 environment. Raw results: `docs/evidence/run-manifest.json`,
 `docs/evidence/common-sample-live-result.json`,
@@ -39,7 +75,7 @@ Both bottoms match the visually inspected contact sheet: the sample contains two
 
 - Keyframes reviewed: `standing` (0.167 s), `rep1_bottom` (2.067 s), `rep1_early` (2.400 s),
   `rep2_bottom` (6.267 s), `rep2_early` (6.600 s).
-- Skeleton overlay at the bottoms tracks hips, knees, ankles, heels and toes closely
+- The original overlay missed the hip drift at both bottoms in the initial review
   (`04-workspace-common-rep1-bottom.png`). The upper body is partly occluded by the large weight
   plate; shoulders are present with high model visibility but are less trustworthy than the legs,
   and arms/wrists are mostly hidden. The app labels estimated/interpolated content and lists this
@@ -63,7 +99,7 @@ Both bottoms match the visually inspected contact sheet: the sample contains two
     `implementation_assumption`). The drift is much larger than tracker noise and is visible in
     the overlay (red trail segments, red deviation chip).
 
-**Depth (verified against bottom keyframes)**
+**Original depth results (superseded)**
 
 - Formula: `(hip_y − (knee_y − 0.06 × shank_px)) / frame_height` at the bottom sample.
 - Rep 1: **−0.0402 frame heights** → hip joint estimated ~4.0% of frame height above the estimated
@@ -74,7 +110,7 @@ Both bottoms match the visually inspected contact sheet: the sample contains two
   uncertainty note about landmark/joint-centre approximation and camera tilt, and the patella
   offset assumption is disclosed. It is not presented as precise to the centimetre.
 
-**Assessment output (common sample, no LLM key configured)**
+**Archived assessment output on the common sample**
 
 - Rep-level metrics: bottom back angle 66.5° / 65.2°; bottom knee angle 87.2° / 80.1°; bottom hip
   angle 101.8° / 93.7°; early-ascent back-angle change −4.7° / −0.7°; hip vertical rise in early

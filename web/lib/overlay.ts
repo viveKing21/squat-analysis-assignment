@@ -40,55 +40,43 @@ function lowerBound<T extends { time_s: number }>(items: T[], t: number): number
 
 export function poseAtTime(frames: LandmarkFrame[], t: number): InterpolatedPose | null {
   if (!frames.length) return null;
-  const i1 = Math.min(frames.length - 1, Math.max(0, lowerBound(frames, t)));
-  const i0 = Math.max(0, i1 - 1);
-  const f0 = frames[i0];
-  const f1 = frames[i1];
-  if (!f0 && !f1) return null;
+  // Bracket missing detections with real observations. Holding the last pose
+  // during a descent makes the hip appear to travel above the lifter.
+  const index = lowerBound(frames, t);
+  let left = index - 1;
+  let right = index;
+  while (left >= 0 && (!frames[left].valid || !frames[left].points)) left--;
+  while (right < frames.length && (!frames[right].valid || !frames[right].points)) right++;
+  const a = frames[left];
+  const b = frames[right];
+  const nearest = !a || (b && b.time_s - t < t - a.time_s) ? b : a;
+  if (!nearest?.points) return null;
 
-  const pick = (f: LandmarkFrame | undefined): [number, number, number][] | null =>
-    f && f.valid && f.points ? f.points : null;
-  const p0 = pick(f0);
-  const p1 = pick(f1);
-
-  if (p0 && p1) {
-    if (f0 === f1 || Math.abs(f1.time_s - t) <= 0.02) {
-      return { points: p1, time_s: f1.time_s, interpolated: false, visibility: meanJointVisibility(p1) };
-    }
-    if (Math.abs(f0.time_s - t) <= 0.02) {
-      return { points: p0, time_s: f0.time_s, interpolated: false, visibility: meanJointVisibility(p0) };
-    }
-    // Smooth playback interpolation between two valid samples is not flagged as
-    // "interpolated tracking" — it is ordinary frame-rate smoothing.
-    const span = f1.time_s - f0.time_s;
-    const alpha = span > 1e-6 ? Math.min(1, Math.max(0, (t - f0.time_s) / span)) : 0;
-    const points: [number, number, number][] = [];
-    for (let i = 0; i < Math.min(p0.length, p1.length); i += 1) {
-      points.push([
-        p0[i][0] + (p1[i][0] - p0[i][0]) * alpha,
-        p0[i][1] + (p1[i][1] - p0[i][1]) * alpha,
-        Math.min(p0[i][2], p1[i][2]),
-      ]);
-    }
-    return { points, time_s: t, interpolated: false, visibility: meanJointVisibility(points) };
+  const distance = Math.abs(nearest.time_s - t);
+  if (distance <= 0.001 || !a || !b) {
+    // Allow the final partial sample interval, but never hold a stale skeleton.
+    if (distance > 0.1) return null;
+    return {
+      points: nearest.points,
+      time_s: nearest.time_s,
+      interpolated: distance > 0.001,
+      visibility: meanJointVisibility(nearest.points),
+    };
   }
-
-  // A missing sample: fall back to the nearest valid pose within a short gap and
-  // flag it so the UI can tell the user tracking was interpolated here.
-  const candidates: Array<{ f: LandmarkFrame; p: [number, number, number][] }> = [];
-  if (p0) candidates.push({ f: f0, p: p0 });
-  if (p1 && f1 !== f0) candidates.push({ f: f1, p: p1 });
-  if (!candidates.length) return null;
-  const nearest = candidates.reduce((best, cur) =>
-    Math.abs(cur.f.time_s - t) < Math.abs(best.f.time_s - t) ? cur : best,
-  );
-  if (Math.abs(nearest.f.time_s - t) > 0.3) return null;
-  return {
-    points: nearest.p,
-    time_s: nearest.f.time_s,
-    interpolated: true,
-    visibility: meanJointVisibility(nearest.p),
-  };
+  const span = b.time_s - a.time_s;
+  if (span > 0.3 || span <= 0 || !a.points || !b.points) return null;
+  const alpha = (t - a.time_s) / span;
+  const points: [number, number, number][] = [];
+  for (let i = 0; i < Math.min(a.points.length, b.points.length); i++) {
+    const p = a.points[i];
+    const q = b.points[i];
+    points.push([
+      p[0] + (q[0] - p[0]) * alpha,
+      p[1] + (q[1] - p[1]) * alpha,
+      Math.min(p[2], q[2]),
+    ]);
+  }
+  return { points, time_s: t, interpolated: right - left > 1, visibility: meanJointVisibility(points) };
 }
 
 function meanJointVisibility(points: [number, number, number][]): number {
@@ -122,10 +110,10 @@ export function barAtTime(points: BarPoint[], t: number): BarAtTime | null {
   const p1 = points[i1];
   if (!p0 && !p1) return null;
   if (p0 && p1 && p0 !== p1) {
-    if (Math.abs(p1.time_s - t) <= 0.02) {
+    if (Math.abs(p1.time_s - t) <= 0.001) {
       return { x: p1.x, y: p1.y, deviation: p1.deviation_foot_lengths ?? null, interpolated: Boolean(p1.interpolated) };
     }
-    if (Math.abs(p0.time_s - t) <= 0.02) {
+    if (Math.abs(p0.time_s - t) <= 0.001) {
       return { x: p0.x, y: p0.y, deviation: p0.deviation_foot_lengths ?? null, interpolated: Boolean(p0.interpolated) };
     }
     const span = p1.time_s - p0.time_s;

@@ -144,7 +144,7 @@ function FindingCard({
         </div>
       ) : null}
 
-      {finding.uncertainty ? (
+      {finding.uncertainty && finding.uncertainty !== finding.explanation ? (
         <p className="mt-2.5 flex items-start gap-2 text-xs leading-relaxed text-ink-soft">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
